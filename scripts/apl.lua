@@ -1576,6 +1576,11 @@ local function stepBattleModes()
         end
     end
 end
+-- [Zon Kaitun patch] The original script keeps ~205 locals in its main chunk,
+-- which trips "Out of local registers" on older Luau compilers (Delta, etc.).
+-- Wrapping the UI + runtime half in its own function gives it a fresh register
+-- window; it only pulls ~50 upvalues from the automation half above.
+local function __zonRunNareeUI()
 -- 9. NAREE DIWA Pixel UI (Matching Reference Layout & Real In-Game Sprites)
 local PIXEL_FONT = (typeof(UIKit.FONT) == "EnumItem" and UIKit.FONT) or Enum.Font.Arcade
 local COL = { bg     = Color3.fromRGB(16, 17, 22), panel  = Color3.fromRGB(24, 25, 32), card   = Color3.fromRGB(18, 19, 25),
@@ -2922,3 +2927,6 @@ task.spawn(function()
     end
 end)
 -- [END OF NAREE DIWA]
+end
+
+__zonRunNareeUI()

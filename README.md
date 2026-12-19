@@ -72,6 +72,8 @@ Script game di `scripts/` adalah script kaitun yang sudah jalan untuk tiap game.
 
 Catatan `apl.lua`: script-nya punya reporter telemetry opsional ke `localhost:27968` (dashboard MyRam) yang dibungkus `pcall` — kalau tidak ada yang listen di lokal, dia diam saja dan tidak mengganggu kaitun. Script ini juga memakai `getconnections`/`firesignal`/`gethui`/`VirtualUser` (executor standar); di executor yang tidak menyediakan fungsi itu bagian tersebut di-skip lewat `pcall`.
 
+**Patch kompilasi:** versi asli Naree DIWA menaruh ±205 `local` di main chunk, sehingga di Luau executor yang lebih lama (mis. Delta) gagal compile dengan `Out of local registers when trying to allocate`. Di `scripts/apl.lua`, bagian UI + runtime (mulai komentar `-- 9. NAREE DIWA Pixel UI` sampai akhir) dibungkus `local function __zonRunNareeUI() ... end` lalu dipanggil `__zonRunNareeUI()`. Logika tidak diubah: main chunk sekarang hanya ±100 local dan fungsi UI ±108 local, keduanya di bawah batas 200 local/255 register per fungsi. Sudah dicek `luau-compile --null scripts\apl.lua` → exit 0.
+
 ## Update script dan cache URL
 
 URL-nya tetap satu ini selamanya, nggak perlu diganti-ganti:

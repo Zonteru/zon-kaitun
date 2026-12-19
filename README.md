@@ -1,0 +1,106 @@
+# Zon Kaitun — hub kaitun tanpa key
+
+Hub Luau satu file untuk **game kaitun** (auto-farm) di Roblox. Tanpa key, tanpa `script_key`, tanpa gate `Premium`, tanpa dependency luar. Jalan di Delta / Xeno / Wave / Solara dan executor mobile/PC sejenis.
+
+## Cara pakai
+
+Paste satu baris ini di executor (saat sudah masuk game):
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/Zonteru/zon-kaitun/main/zon_kaitun.lua"))()
+```
+
+Urutan singkat:
+
+1. Masuk ke salah satu game yang didukung dan tunggu sampai **selesai loading** (hub menunggu `game:IsLoaded()`).
+2. Execute script di atas.
+3. Hub membaca `game.PlaceId` / `game.CreatorId`, mencocokkan dengan tabel `GAMES`, lalu mengambil script game itu dari folder `scripts/` di repo ini dan menjalankannya.
+4. Muncul notifikasi `Memuat <game> ...` lalu `<game> aktif` kalau berhasil. Kalau game belum didukung, muncul daftar game yang didukung.
+5. Kalau script game sudah aktif, **jangan execute hub dua kali** — run kedua di-skip otomatis (`getgenv().ZonKaitunRunning`).
+
+## Game yang didukung
+
+| Game | PlaceId | CreatorId (grup) | Script |
+|---|---|---|---|
+| Meme Sea | `10260193230` | `15403828` (Meme Sea Group) | `scripts/memesea.lua` |
+| Anime Adventures | `8304191830` | `10611639` (Gomu) | `scripts/aa.lua` |
+| Anime Last Stand | `12886143095` | `12229756` ([B:S] ALS Team) | `scripts/hecker.lua` |
+| Anime Eternal | `90462358603255` | `34873522` (New ProjectR) | `scripts/hecker.lua` |
+
+Pencocokan pakai **PlaceId atau CreatorId** — jadi semua place di grup yang sama (test place, sub-place, dll) ikut kena selama CreatorId-nya sama.
+
+## Fitur hub
+
+| Bagian | Fungsi |
+|---|---|
+| `GAMES` | Tabel game: `id`, `name`, `script`, `placeIds`, `creatorIds`. |
+| Deteksi otomatis | `game.PlaceId` lalu `game.CreatorId` (grup/user id). |
+| `getgenv().ZonKaitunForce` | Paksa pilih game by `id`, contoh `getgenv().ZonKaitunForce = "memesea"` — berguna di test place / place yang tidak ketahuan. |
+| Retry | Gagal fetch / hasil kekecilan / compile error / runtime error → dicoba ulang sampai `maxRetries` (default 2 kali tambahan, jeda 1,5 dtk). |
+| Error page guard | Response < 200 byte dianggap error page (bukan script) dan tidak di-compile. |
+| Anti double-run | `getgenv().ZonKaitunRunning` — run kedua di-skip. Kalau gagal, flag di-reset supaya bisa execute ulang. |
+| Notifikasi | `StarterGui:SetCore("SendNotification", ...)` + log `[Zon Kaitun]` di console. |
+| `getgenv().ZonKaitunVersion` | Versi hub yang sedang jalan (`v1`). |
+
+Semua pengaturan ada di `CONFIG` dan `GAMES` di bagian atas `zon_kaitun.lua`.
+
+## Cara kerja singkat
+
+- **Deteksi** — `findGame()` mencocokkan `game.PlaceId` / `game.CreatorId` ke tabel `GAMES`. Kalau ketemu, hub tahu path script-nya (`scripts/...`).
+- **Fetch** — `game:HttpGet(CONFIG.baseUrl .. g.script)`. `baseUrl` mengarah ke `raw.githubusercontent.com/Zonteru/zon-kaitun/main/`.
+- **Load** — `loadstring(src, "=ZonKaitun_" .. g.id)()` dibungkus `xpcall` + traceback, jadi error script game dilaporkan ke console dan notifikasi, bukan diam-diam mati.
+- **Tidak ada key** — hub tidak membaca `script_key`, tidak ada validasi key, tidak ada `Premium`, tidak ada link invite Discord. Semua game di tabel langsung jalan.
+
+## Tambah game / ganti script
+
+Tambah game — tambahkan entri di `GAMES` (bagian atas `zon_kaitun.lua`):
+
+```lua
+{
+    id = "nama_game",
+    name = "Nama Game",
+    script = "scripts/nama_game.lua",
+    placeIds = { 1234567890 },
+    creatorIds = { 987654321 }, -- opsional
+},
+```
+
+Ganti script game — timpa file di `scripts/` (nama file disesuaikan dengan entri `script`), tidak perlu rilis ulang hub. Contoh: update `scripts/memesea.lua` → cukup push file itu.
+
+Script game di `scripts/` adalah script kaitun yang sudah jalan untuk tiap game (sumber: `Memesea`, `AA`, `hecker)` dari repo `yutv2e`). Ketiganya **tidak punya sistem key**; isinya masih terproteksi (MoonSec V3 / Luraph) dan dibiarkan utuh — hub hanya merutekan `loadstring` ke file itu, jadi selama file tidak rusak script jalan seperti biasa.
+
+## Update script dan cache URL
+
+URL-nya tetap satu ini selamanya, nggak perlu diganti-ganti:
+
+```text
+https://raw.githubusercontent.com/Zonteru/zon-kaitun/main/zon_kaitun.lua
+```
+
+`raw.githubusercontent.com` nge-cache file ±5 menit (cache-control 300 detik). Jadi habis ada update di-push, tunggu paling lama 5 menit sebelum tes ulang — URL-nya tetap sama.
+
+## Struktur repo
+
+```text
+zon-kaitun/
+  zon_kaitun.lua        hub (single file)
+  scripts/
+    memesea.lua         Meme Sea
+    aa.lua              Anime Adventures
+    hecker.lua          Anime Last Stand + Anime Eternal
+  test/
+    run.ps1             runner lokal
+    mock.lua            mock executor (game, HttpGet, StarterGui, task, getgenv, loadstring)
+    drive.lua           assert perilaku hub
+  README.md
+```
+
+## Test lokal (opsional)
+
+Di Windows, folder `test/` berisi mock executor untuk menguji logika hub tanpa Roblox:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File test\run.ps1
+```
+
+Output akhirnya `42 passed, 0 failed` kalau semua oke. Ini hanya menguji logika hub (deteksi PlaceId/CreatorId, pemilihan script, retry, error page, compile error, force override, anti double-run, tunggu `IsLoaded`), bukan koneksi ke server game asli.

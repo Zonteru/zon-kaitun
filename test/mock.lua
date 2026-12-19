@@ -114,6 +114,10 @@ local function doFetch(url)
     end
     local entry = MOCK.http[url]
     if entry == nil then
+        local base = string.match(url, "^[^?]+")
+        entry = base and MOCK.http[base] or nil
+    end
+    if entry == nil then
         error("mock HttpGet 404: " .. tostring(url))
     end
     if type(entry) == "function" then

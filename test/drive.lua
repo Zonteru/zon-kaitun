@@ -65,6 +65,14 @@ local function lastNotification()
     return n and n.Text or ""
 end
 
+local function pathOf(url)
+    return tostring(url or ""):match("^([^?]+)") or ""
+end
+
+local function hasBust(url)
+    return tostring(url or ""):find("[?&]v=", 1) ~= nil
+end
+
 local function anyNotification(fragment)
     fragment = fragment:lower()
     for _, n in ipairs(MOCK.notifications) do
@@ -79,7 +87,8 @@ print("\n== Meme Sea by PlaceId ==")
 reset(10260193230, 0)
 stdHttp()
 check(runHub(), "hub run completes")
-check(#MOCK.fetched == 1 and MOCK.fetched[1] == BASE .. "scripts/memesea.lua", "fetches scripts/memesea.lua", MOCK.fetched[1])
+check(#MOCK.fetched == 1 and pathOf(MOCK.fetched[1]) == BASE .. "scripts/memesea.lua", "fetches scripts/memesea.lua", MOCK.fetched[1])
+check(hasBust(MOCK.fetched[1]), "fetch url carries a cache-buster", MOCK.fetched[1])
 check(#MOCK.compiled == 1 and MOCK.compiled[1].src == MOCK.http[BASE .. "scripts/memesea.lua"], "downloaded source goes to loadstring", #MOCK.compiled)
 check(MOCK.executed == 1, "game script executed once", MOCK.executed)
 check(MOCK.env.ZonKaitunRunning == true, "running flag set")
@@ -91,34 +100,34 @@ print("\n== Anime Adventures by CreatorId ==")
 reset(0, 10611639)
 stdHttp()
 check(runHub(), "hub run completes")
-check(MOCK.fetched[1] == BASE .. "scripts/aa.lua", "fetches scripts/aa.lua", MOCK.fetched[1])
+check(pathOf(MOCK.fetched[1]) == BASE .. "scripts/aa.lua", "fetches scripts/aa.lua", MOCK.fetched[1])
 check(MOCK.executed == 1, "game script executed", MOCK.executed)
 
 print("\n== Anime Adventures by root PlaceId ==")
 reset(8304191830, 0)
 stdHttp()
 runHub()
-check(MOCK.fetched[1] == BASE .. "scripts/aa.lua", "root place maps to scripts/aa.lua", MOCK.fetched[1])
+check(pathOf(MOCK.fetched[1]) == BASE .. "scripts/aa.lua", "root place maps to scripts/aa.lua", MOCK.fetched[1])
 
 print("\n== Anime Last Stand by CreatorId ==")
 reset(0, 12229756)
 stdHttp()
 runHub()
-check(MOCK.fetched[1] == BASE .. "scripts/hecker.lua", "fetches scripts/hecker.lua", MOCK.fetched[1])
+check(pathOf(MOCK.fetched[1]) == BASE .. "scripts/hecker.lua", "fetches scripts/hecker.lua", MOCK.fetched[1])
 check(MOCK.executed == 1, "game script executed", MOCK.executed)
 
 print("\n== Anime Eternal by CreatorId ==")
 reset(0, 34873522)
 stdHttp()
 runHub()
-check(MOCK.fetched[1] == BASE .. "scripts/hecker.lua", "fetches scripts/hecker.lua", MOCK.fetched[1])
+check(pathOf(MOCK.fetched[1]) == BASE .. "scripts/hecker.lua", "fetches scripts/hecker.lua", MOCK.fetched[1])
 check(MOCK.executed == 1, "game script executed", MOCK.executed)
 
 print("\n== Anime Pixel Legends by PlaceId ==")
 reset(127888232241302, 0)
 stdHttp()
 check(runHub(), "hub run completes")
-check(MOCK.fetched[1] == BASE .. "scripts/apl.lua", "fetches scripts/apl.lua", MOCK.fetched[1])
+check(pathOf(MOCK.fetched[1]) == BASE .. "scripts/apl.lua", "fetches scripts/apl.lua", MOCK.fetched[1])
 check(MOCK.executed == 1, "game script executed once", MOCK.executed)
 check(MOCK.env.ZonKaitunRunning == true, "running flag set")
 check(anyNotification("Memuat Anime Pixel Legends"), "loading notification shown", lastNotification())
@@ -128,7 +137,7 @@ print("\n== Anime Pixel Legends by CreatorId (FairsGames) ==")
 reset(0, 52278791)
 stdHttp()
 runHub()
-check(MOCK.fetched[1] == BASE .. "scripts/apl.lua", "creatorId maps to scripts/apl.lua", MOCK.fetched[1])
+check(pathOf(MOCK.fetched[1]) == BASE .. "scripts/apl.lua", "creatorId maps to scripts/apl.lua", MOCK.fetched[1])
 check(MOCK.executed == 1, "game script executed", MOCK.executed)
 
 print("\n== unsupported game ==")
@@ -147,7 +156,7 @@ reset(1, 2)
 stdHttp()
 MOCK.env.ZonKaitunForce = "memesea"
 runHub()
-check(MOCK.fetched[1] == BASE .. "scripts/memesea.lua", "forced id loads its script", MOCK.fetched[1])
+check(pathOf(MOCK.fetched[1]) == BASE .. "scripts/memesea.lua", "forced id loads its script", MOCK.fetched[1])
 check(MOCK.executed == 1, "forced script executed", MOCK.executed)
 
 print("\n== fetch failure retries then succeeds ==")
@@ -160,6 +169,7 @@ MOCK.failFetch = function(url)
 end
 check(runHub(), "hub run completes")
 check(#MOCK.fetched == 2, "fetched twice (1 fail + 1 ok)", #MOCK.fetched)
+check(MOCK.fetched[1] ~= MOCK.fetched[2], "retry uses a fresh cache-buster", tostring(MOCK.fetched[1]) .. " vs " .. tostring(MOCK.fetched[2]))
 check(MOCK.executed == 1, "script executed after retry", MOCK.executed)
 check(MOCK.env.ZonKaitunRunning == true, "running flag set after retry")
 
@@ -206,7 +216,7 @@ check(#MOCK.fetched == 0, "no fetch while game is loading", #MOCK.fetched)
 MOCK.gameLoaded = true
 MOCK.step(10)
 check(state.done, "hub finishes after IsLoaded turns true")
-check(MOCK.fetched[1] == BASE .. "scripts/memesea.lua", "loads game script once loaded", MOCK.fetched[1])
+check(pathOf(MOCK.fetched[1]) == BASE .. "scripts/memesea.lua", "loads game script once loaded", MOCK.fetched[1])
 
 print(string.format("\n%d passed, %d failed", pass, fail))
 if fail > 0 then

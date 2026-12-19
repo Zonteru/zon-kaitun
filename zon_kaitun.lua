@@ -177,6 +177,14 @@ local function fetchScript(url)
     return body
 end
 
+-- raw.githubusercontent.com caches responses for ~5 minutes (max-age=300), and
+-- executors may cache HttpGet by URL too. A changing query string makes every
+-- attempt miss the cache so a freshly pushed script is never masked by an old one.
+local function cacheBust(url, attempt)
+    local sep = string.find(url, "?", 1, true) and "&" or "?"
+    return url .. sep .. "v=" .. tostring(os.time()) .. "-" .. tostring(attempt or 1)
+end
+
 local function runGameScript(g)
     local url = CONFIG.baseUrl .. g.script
     local attempts = CONFIG.maxRetries + 1
@@ -188,7 +196,7 @@ local function runGameScript(g)
         end
         log("fetch %s (%d/%d)", url, attempt, attempts)
 
-        local src, ferr = fetchScript(url)
+        local src, ferr = fetchScript(cacheBust(url, attempt))
         if src then
             local fn, cerr = loadstring(src, "=ZonKaitun_" .. g.id)
             if fn then

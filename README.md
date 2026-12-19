@@ -48,7 +48,7 @@ Semua pengaturan ada di `CONFIG` dan `GAMES` di bagian atas `zon_kaitun.lua`.
 ## Cara kerja singkat
 
 - **Deteksi** — `findGame()` mencocokkan `game.PlaceId` / `game.CreatorId` ke tabel `GAMES`. Kalau ketemu, hub tahu path script-nya (`scripts/...`).
-- **Fetch** — `game:HttpGet(CONFIG.baseUrl .. g.script)`. `baseUrl` mengarah ke `raw.githubusercontent.com/Zonteru/zon-kaitun/main/`.
+- **Fetch** — `game:HttpGet(CONFIG.baseUrl .. g.script .. "?v=<os.time>-<attempt>")`. `baseUrl` mengarah ke `raw.githubusercontent.com/Zonteru/zon-kaitun/main/`. Query `?v=` berubah tiap percobaan supaya cache CDN/executor (5 menit) tidak menyajikan script game versi lama setelah update.
 - **Load** — `loadstring(src, "=ZonKaitun_" .. g.id)()` dibungkus `xpcall` + traceback, jadi error script game dilaporkan ke console dan notifikasi, bukan diam-diam mati.
 - **Tidak ada key** — hub tidak membaca `script_key`, tidak ada validasi key, tidak ada `Premium`, tidak ada link invite Discord. Semua game di tabel langsung jalan.
 
@@ -82,7 +82,7 @@ URL-nya tetap satu ini selamanya, nggak perlu diganti-ganti:
 https://raw.githubusercontent.com/Zonteru/zon-kaitun/main/zon_kaitun.lua
 ```
 
-`raw.githubusercontent.com` nge-cache file ±5 menit (cache-control 300 detik). Jadi habis ada update di-push, tunggu paling lama 5 menit sebelum tes ulang — URL-nya tetap sama.
+`raw.githubusercontent.com` nge-cache file ±5 menit (cache-control 300 detik). Hub menambahkan query `?v=<os.time>-<attempt>` ke URL script game, jadi fetch script game selalu dapat versi terbaru (dan retry pakai `?v=` baru). Yang masih bisa kena cache ±5 menit cuma file hub sendiri `zon_kaitun.lua` setelah hub di-update — tunggu sebentar lalu execute ulang, URL-nya tetap sama.
 
 ## Struktur repo
 
@@ -109,4 +109,4 @@ Di Windows, folder `test/` berisi mock executor untuk menguji logika hub tanpa R
 powershell -ExecutionPolicy Bypass -File test\run.ps1
 ```
 
-Output akhirnya `50 passed, 0 failed` kalau semua oke. Ini hanya menguji logika hub (deteksi PlaceId/CreatorId, pemilihan script, retry, error page, compile error, force override, anti double-run, tunggu `IsLoaded`), bukan koneksi ke server game asli.
+Output akhirnya `52 passed, 0 failed` kalau semua oke. Ini hanya menguji logika hub (deteksi PlaceId/CreatorId, pemilihan script, retry, error page, compile error, force override, anti double-run, tunggu `IsLoaded`), bukan koneksi ke server game asli.

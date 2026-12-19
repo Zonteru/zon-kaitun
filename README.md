@@ -26,6 +26,7 @@ Urutan singkat:
 | Anime Adventures | `8304191830` | `10611639` (Gomu) | `scripts/aa.lua` |
 | Anime Last Stand | `12886143095` | `12229756` ([B:S] ALS Team) | `scripts/hecker.lua` |
 | Anime Eternal | `90462358603255` | `34873522` (New ProjectR) | `scripts/hecker.lua` |
+| Anime Pixel Legends | `127888232241302` | `52278791` (FairsGames) | `scripts/apl.lua` |
 
 Pencocokan pakai **PlaceId atau CreatorId** — jadi semua place di grup yang sama (test place, sub-place, dll) ikut kena selama CreatorId-nya sama.
 
@@ -67,7 +68,9 @@ Tambah game — tambahkan entri di `GAMES` (bagian atas `zon_kaitun.lua`):
 
 Ganti script game — timpa file di `scripts/` (nama file disesuaikan dengan entri `script`), tidak perlu rilis ulang hub. Contoh: update `scripts/memesea.lua` → cukup push file itu.
 
-Script game di `scripts/` adalah script kaitun yang sudah jalan untuk tiap game (sumber: `Memesea`, `AA`, `hecker)` dari repo `yutv2e`). Ketiganya **tidak punya sistem key**; isinya masih terproteksi (MoonSec V3 / Luraph) dan dibiarkan utuh — hub hanya merutekan `loadstring` ke file itu, jadi selama file tidak rusak script jalan seperti biasa.
+Script game di `scripts/` adalah script kaitun yang sudah jalan untuk tiap game. Tiga pertama (`memesea.lua`, `aa.lua`, `hecker.lua`) sumbernya `Memesea`, `AA`, `hecker)` dari repo `yutv2e` dan masih terproteksi (MoonSec V3 / Luraph). `apl.lua` untuk Anime Pixel Legends adalah script **Naree DIWA** (sumber: repo `gametvza-cmd/apl_kaitun_ui.luau`, file `Anime Pixel Legends.lua`) — source Luau polos, ±158 KB, tanpa key, dan jalan mandiri: auto speed, skip tutorial, auto redeem code, klaim daily/quest/achievement/index, auto team & scroll, awaken + craft ore, dupe, roll summon (mythic/soul king/snipe), crest, gear + jual gear, story/infinite/raid loop, auto taiyaki, plus UI pengaturan. Keempatnya **tidak punya sistem key**; hub hanya merutekan `loadstring` ke file itu, jadi selama file tidak rusak script jalan seperti biasa.
+
+Catatan `apl.lua`: script-nya punya reporter telemetry opsional ke `localhost:27968` (dashboard MyRam) yang dibungkus `pcall` — kalau tidak ada yang listen di lokal, dia diam saja dan tidak mengganggu kaitun. Script ini juga memakai `getconnections`/`firesignal`/`gethui`/`VirtualUser` (executor standar); di executor yang tidak menyediakan fungsi itu bagian tersebut di-skip lewat `pcall`.
 
 ## Update script dan cache URL
 
@@ -88,6 +91,7 @@ zon-kaitun/
     memesea.lua         Meme Sea
     aa.lua              Anime Adventures
     hecker.lua          Anime Last Stand + Anime Eternal
+    apl.lua             Anime Pixel Legends (Naree DIWA)
   test/
     run.ps1             runner lokal
     mock.lua            mock executor (game, HttpGet, StarterGui, task, getgenv, loadstring)
@@ -103,4 +107,4 @@ Di Windows, folder `test/` berisi mock executor untuk menguji logika hub tanpa R
 powershell -ExecutionPolicy Bypass -File test\run.ps1
 ```
 
-Output akhirnya `42 passed, 0 failed` kalau semua oke. Ini hanya menguji logika hub (deteksi PlaceId/CreatorId, pemilihan script, retry, error page, compile error, force override, anti double-run, tunggu `IsLoaded`), bukan koneksi ke server game asli.
+Output akhirnya `50 passed, 0 failed` kalau semua oke. Ini hanya menguji logika hub (deteksi PlaceId/CreatorId, pemilihan script, retry, error page, compile error, force override, anti double-run, tunggu `IsLoaded`), bukan koneksi ke server game asli.

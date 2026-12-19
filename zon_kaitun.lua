@@ -59,6 +59,13 @@ local GAMES = {
         placeIds = { 90462358603255 },
         creatorIds = { 34873522 }, -- group "New ProjectR"
     },
+    {
+        id = "anime_pixel_legends",
+        name = "Anime Pixel Legends",
+        script = "scripts/apl.lua",
+        placeIds = { 127888232241302 },
+        creatorIds = { 52278791 }, -- group "FairsGames"
+    },
 }
 
 -- ---------------------------------------------------------------- environment

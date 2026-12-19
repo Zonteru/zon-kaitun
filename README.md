@@ -76,6 +76,22 @@ Catatan `apl.lua`: script-nya punya reporter telemetry opsional ke `localhost:27
 
 **Terjemahan:** semua komentar dan teks UI di `scripts/apl.lua` yang aslinya berbahasa Thai sudah diterjemahkan ke bahasa Inggris (109 baris, hanya teks komentar/string — kode, key config, dan identifier tidak berubah).
 
+**Kaitun (fitur tambahan di `scripts/apl.lua`):** karena script APL milik Yuto Hub sudah mati (loader Luarmor mengembalikan halaman HTML, tidak ada arsip), fitur kaitun-nya di-porting ke script APL ini dari referensi hub lain (`zinoos_apl.luau` dan `x2kotaro_apl.lua`). Semua fitur diatur dari tombol **KAITUN** di panel terpisah (`ZonKaitunPanel`, DisplayOrder 951, di atas UI Naree) atau lewat config `KAITUN_*` di `DEFAULT_CONFIG`. **RightShift** menyembunyikan/menampilkan kedua UI.
+
+Fitur yang ada:
+
+- Master switch `KAITUN_MODE` (menyalakan semua fitur/mode Kaitun sekaligus).
+- Mode (Kaitun ambil alih kontrol battle; `stepBattleModes` Naree di-skip selama mode Kaitun aktif): **Boss Rush** (cek power aman `1.3x` rekomen, opsi berhenti setelah N bos), **Element Rush** (tim per elemen terkuat, swap tim lalu dibalikin, pakai Elemental Key opsional, jeda 1 jam/butuh +5% power setelah kalah), **World Boss** (join lagi tiap boss masih muncul; berhenti nge-farm kalau target bag berikutnya dan top-10 sama-sama tidak tercapai), **Guild Boss** (klaim loot, sisa fight disimpan untuk tier berikutnya selama masih >2 jam, pakai tim terkuat), **Dungeon solo** (draft fighter terkuat, weapon dengan hit terbesar, boon terbaik `chest > revive > surge > atk > bars > hp > ...`, auto attack/ult/skill/dodge sesuai giliran), dan **Story replay** untuk stage 1–2 bintang (power `>= rec * 1.2`).
+- Ekstra: free x10 summon harian, klaim Index milestone + offline + buka World Boss bag, hatch egg/beast, fuse pets, ramen (masak sesuai stok, makan kalau sisa buff ≤5 menit; taiyaki tetap diurus Naree), tavern (collect + kirim hero non-tim), guild (check-in, chest, klaim boss, quest/milestone, bag, token shop dengan reserve; Elemental Key dibeli duluan kalau Element Rush sudah bisa), bond focus ke hero paling dekat level berikutnya, revive token saat layar ReviveUI terbuka di boss fight (tidak di gelombang biasa), target prioritas `LOWEST_HP` / `BOSS_FIRST` (default `OFF`), Infinite wave reset, limit break pakai dupe, reforge ore (ambil roll hanya kalau nambah power, gain minimal 40, maks 6 roll), craft Legendary (150 fragmen), craft Mythic pakai token.
+- Performa: FPS cap, low graphics (QualityLevel `Level01` + shadow mati + air tenang; semuanya dipulihkan saat dimatikan), white screen AFK, auto rejoin saat disconnect (`GuiService.ErrorMessageChanged` → `TeleportToPlaceInstance`), auto execute hub setelah teleport (`queue_on_teleport`).
+- Webhook Discord: URL harus host Discord `/api/webhooks/...`; laporan statistik tiap N menit dan alert event (Rush / Element Rush / Guild Boss / story replay selesai).
+
+Default yang menyala tanpa `KAITUN_MODE`: free summon, extra claims + World Boss bag, webhook stats/events (tidak ngirim apa-apa sampai URL diisi). Mode-mode lain default mati. **Story Replay default mati** supaya loop story/infinite/raid bawaan Naree tetap jalan sampai salah satu mode Kaitun dinyalakan sengaja. Selama mode Kaitun aktif, Naree tidak menjalankan story/raid/infinite-nya, dan `stepAutoTeam`/`stepAutoGear` ditahan saat Kaitun mengganti tim (tim dikembalikan seperti semula setelah run selesai).
+
+Yang belum di-porting karena bentuk remote/module-nya tidak ketemu di referensi: "Multi Player Setup", "Free New Board" (Tavern), dan "Auto Gear Abilities" (key config `KAITUN_AUTO_GEAR_ABILITIES` masih ada tapi belum melakukan apa-apa).
+
+Catatan: fitur-fitur ini ditulis dari referensi dan belum diuji di Roblox asli. Nama modul/remote mengikuti `Shared`/`Client` yang dipakai Naree (`BossRush`, `ElemRush`, `Elements`, `WorldBoss`, `Tavern`, `Guild`, `TokenShop`, `Bond`, `Dungeon`, `ServerClock`, `ReviveUI`, `Field`, `DungeonUI`); kalau game mengubah API itu, panggilannya dibungkus `pcall` dan dilewati.
+
 ## Update script dan cache URL
 
 URL-nya tetap satu ini selamanya, nggak perlu diganti-ganti:

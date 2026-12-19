@@ -1,5 +1,6 @@
 -- language: Luau, file: naree_diwa.luau, target: Roblox Executor (Anime Pixel Legends)
 repeat task.wait() until game:IsLoaded()
+local Kaitun -- forward declaration for the Kaitun feature module (assigned further down)
 local DEFAULT_CONFIG = {
     -- Default settings / game speed / codes / auto reward claims
     AUTO_SPEED = true,             -- Auto-set game speed to 2x (switches to 3x with the 3x Gamepass)
@@ -48,7 +49,27 @@ local DEFAULT_CONFIG = {
     SELL_RARITIES = { ["1"] = true, ["2"] = true, ["3"] = true, ["4"] = false, ["5"] = false, ["6"] = false },
     SELL_GRADES = { D = true, C = true, B = true, A = false, S = false, X = false },
     -- Taiyaki food (+10% Gems), buff stacks up to 5 hours (auto-makes more when empty/expiring)
-    AUTO_TAIYAKI = true, }
+    AUTO_TAIYAKI = true,
+    -- Kaitun feature set (panel: KAITUN button; RightShift hides both UIs)
+    KAITUN_MODE = false, -- master switch: turns on every KAITUN_* feature/mode below
+    KAITUN_AUTO_FREE_SUMMON = true, KAITUN_AUTO_CLAIM_EXTRA = true,
+    KAITUN_AUTO_STORY_REPLAY = false, -- off by default so Naree keeps controlling battles until you opt in
+    KAITUN_AUTO_RUSH = false, KAITUN_RUSH_SAFETY_POWER = true, KAITUN_RUSH_LEAVE_AFTER = 0,
+    KAITUN_AUTO_ELEM_RUSH = false, KAITUN_ELEM_USE_KEYS = false,
+    KAITUN_AUTO_WORLD_BOSS = false, KAITUN_AUTO_WORLD_BAGS = true,
+    KAITUN_AUTO_GUILD_BOSS = false, KAITUN_AUTO_DUNGEON = false,
+    KAITUN_AUTO_HATCH_EGG = false, KAITUN_AUTO_HATCH_BEAST = false, KAITUN_AUTO_FUSE_PETS = false,
+    KAITUN_AUTO_RAMEN = false, KAITUN_RAMEN_STOCK = 1, KAITUN_AUTO_TAVERN = false,
+    KAITUN_AUTO_GUILD = false, KAITUN_AUTO_GUILD_BAGS = false, KAITUN_AUTO_GUILD_SHOP = false, KAITUN_GUILD_RESERVE = 0,
+    KAITUN_AUTO_BOND = false, KAITUN_AUTO_REVIVE = false,
+    KAITUN_TARGET_MODE = "OFF", -- "OFF" | "LOWEST_HP" | "BOSS_FIRST"
+    KAITUN_AUTO_WAVE_RESET = false, KAITUN_WAVE_RESET_AT = 0,
+    KAITUN_AUTO_GEAR_ABILITIES = false, KAITUN_AUTO_LIMIT_BREAK = false, KAITUN_AUTO_REFORGE = false,
+    KAITUN_AUTO_CRAFT_GEAR = false, KAITUN_AUTO_MYTHIC_CRAFT = false,
+    KAITUN_WEBHOOK_URL = "", KAITUN_WEBHOOK_STATS = true, KAITUN_WEBHOOK_EVENTS = true, KAITUN_WEBHOOK_MINUTES = 15,
+    KAITUN_FPS_CAP = 0, KAITUN_LOW_GRAPHICS = false, KAITUN_WHITE_SCREEN = false, KAITUN_HIDE_UI = false,
+    KAITUN_AUTO_REJOIN = false, KAITUN_AUTO_EXECUTE = false,
+}
 local function cloneTable(t)
     local c = {}
     for k, v in pairs(t) do
@@ -464,7 +485,7 @@ table.insert(connections, Net.Event("Battle").OnClientEvent:Connect(function(kin
                 state.blockedPower = 0
             end
             -- Auto-Next immediately on win if still in STORY_LOOP and not in RAID_MODE
-            if running and not cfg.PAUSED and not cfg.RAID_MODE and cfg.FARM_MODE == "STORY_LOOP" then
+            if running and not cfg.PAUSED and not cfg.RAID_MODE and cfg.FARM_MODE == "STORY_LOOP" and not (Kaitun and Kaitun.modesActive and Kaitun.modesActive()) then
                 task.spawn(function()
                     task.wait(0.6)
                     if not running or cfg.PAUSED or cfg.RAID_MODE or cfg.FARM_MODE ~= "STORY_LOOP" then return end
@@ -602,6 +623,7 @@ local function pickBestForRole(d, roleClass, count, focusMap, used)
     return picked
 end
 local function stepAutoTeam()
+    if Kaitun and Kaitun.st and Kaitun.st.teamHold then return end
     if not cfg.AUTO_TEAM then return end
     local d = getData()
     if type(d.owned) ~= "table" then return end
@@ -1266,6 +1288,7 @@ local function stepAutoCrests()
     end
 end
 local function stepAutoGear()
+    if Kaitun and Kaitun.st and Kaitun.st.teamHold then return end
     local d = getData()
     local team = d.team or {}
     local gearBag = d.gear
@@ -1458,6 +1481,7 @@ findNextStoryTarget = function(d)
     return nil, nil
 end
 local function stepBattleModes()
+    if Kaitun and Kaitun.guardBattleModes and Kaitun.guardBattleModes() then return end
     local d = getData()
     if #(d.team or {}) == 0 then return end
     -- 7. Standalone Raid Option: When RAID_MODE is ON, Point 6 (FARM_MODE) is 100% stopped!
@@ -1576,6 +1600,2474 @@ local function stepBattleModes()
         end
     end
 end
+-- [Zon Kaitun] Feature set ported from the Yuto Hub / Zinoos / Valkyrie kaitun references.
+-- Written as one table of functions so the main chunk does not gain many locals.
+Kaitun = Kaitun or {}
+Kaitun.conns = Kaitun.conns or {}
+Kaitun._mods = Kaitun._mods or {}
+Kaitun.IMPLIED = {
+    KAITUN_AUTO_FREE_SUMMON = true,
+    KAITUN_AUTO_CLAIM_EXTRA = true,
+    KAITUN_AUTO_STORY_REPLAY = true,
+    KAITUN_AUTO_RUSH = true,
+    KAITUN_RUSH_SAFETY_POWER = true,
+    KAITUN_AUTO_ELEM_RUSH = true,
+    KAITUN_ELEM_USE_KEYS = true,
+    KAITUN_AUTO_WORLD_BOSS = true,
+    KAITUN_AUTO_WORLD_BAGS = true,
+    KAITUN_AUTO_GUILD_BOSS = true,
+    KAITUN_AUTO_DUNGEON = true,
+    KAITUN_AUTO_HATCH_EGG = true,
+    KAITUN_AUTO_HATCH_BEAST = true,
+    KAITUN_AUTO_FUSE_PETS = true,
+    KAITUN_AUTO_RAMEN = true,
+    KAITUN_AUTO_TAVERN = true,
+    KAITUN_AUTO_GUILD = true,
+    KAITUN_AUTO_GUILD_BAGS = true,
+    KAITUN_AUTO_GUILD_SHOP = true,
+    KAITUN_AUTO_BOND = true,
+    KAITUN_AUTO_REVIVE = true,
+    KAITUN_AUTO_WAVE_RESET = true,
+    KAITUN_AUTO_GEAR_ABILITIES = true,
+    KAITUN_AUTO_LIMIT_BREAK = true,
+    KAITUN_AUTO_REFORGE = true,
+    KAITUN_AUTO_CRAFT_GEAR = true,
+    KAITUN_AUTO_MYTHIC_CRAFT = true,
+}
+Kaitun.st = Kaitun.st or {
+    nextAt = {},
+    busy = nil,
+    busySince = 0,
+    busyLimit = 480,
+    teamHold = false,
+    savedTeam = nil,
+    holdAt = 0,
+    own = {},
+    erLost = {},
+    replayBlock = {},
+    lastRewardText = "",
+    perf = {},
+    hidden = false,
+    revivedAt = 0,
+    lastTarget = nil,
+    targetAt = 0,
+    modes = {
+        lastText = "",
+        erText = "",
+        gbText = "",
+        rushWins = 0,
+        rushPauseUntil = 0,
+        erPauseUntil = 0,
+        erWins = 0,
+        erBoss = nil,
+        erPower = nil,
+        wbNextAt = 0,
+        wbHit = 0,
+        wbFights = 0,
+        wbRefused = 0,
+        gbNextAt = 0,
+        lastEndAt = -100,
+        nextModeAt = 0,
+        replay = nil,
+        replayStage = nil,
+        replayDiff = nil,
+    },
+    dg = { nextAt = 0, text = "", sent = "", runs = 0, floors = 0, chests = 0 },
+}
+Kaitun.DG_BOON = { chest = 100, revive = 80, surge = 70, atk = 60, bars = 55, hp = 40, partyheal = 35, fullheal = 30, heal = 20, pact = 5 }
+Kaitun.GUILD_SHOP_ORDER = { "mtoken", "bag", "crest", "egg", "ore", "scroll" }
+Kaitun.MEAL_ORDER = { "parfait", "dragonbun", "sushi", "firecurry", "shavedice", "meatbone", "dango", "onigiri", "ramen" }
+
+function Kaitun.want(key)
+    if cfg[key] == true then return true end
+    return cfg.KAITUN_MODE == true and Kaitun.IMPLIED[key] == true
+end
+
+function Kaitun.mod(name, isClient)
+    local cache = Kaitun._mods
+    local key = (isClient and "c:" or "s:") .. tostring(name)
+    local hit = cache[key]
+    if hit ~= nil then
+        return type(hit) == "table" and hit or nil
+    end
+    local parents = isClient and { Client, Shared } or { Shared, Client }
+    for _, parent in ipairs(parents) do
+        local ok, m = pcall(function()
+            local node = parent and parent:FindFirstChild(name)
+            if not node then return nil end
+            return require(node)
+        end)
+        if ok and type(m) == "table" then
+            cache[key] = m
+            return m
+        end
+    end
+    return nil
+end
+
+function Kaitun.data()
+    local ok, d = pcall(UI.Data)
+    if ok and type(d) == "table" and type(d.owned) == "table" then return d end
+    return nil
+end
+
+function Kaitun.now()
+    local clk = Kaitun.mod("ServerClock")
+    if clk and type(clk.Now) == "function" then
+        local ok, v = pcall(clk.Now)
+        if ok and tonumber(v) then return math.floor(tonumber(v)) end
+    end
+    if BannerUI and type(BannerUI.Now) == "function" then
+        local ok, v = pcall(BannerUI.Now)
+        if ok and tonumber(v) then return math.floor(tonumber(v)) end
+    end
+    return os.time()
+end
+
+function Kaitun.replyText(reply)
+    if type(reply) == "table" then
+        if type(reply.msg) == "table" then return reply.ok and "ok" or "refused" end
+        return tostring(reply.msg or (reply.ok and "ok") or "refused")
+    end
+    return tostring(reply)
+end
+
+function Kaitun.note(text)
+    Kaitun.st.modes.lastText = tostring(text or "")
+    if running then pcall(setDoing, "Kaitun: " .. tostring(text or "")) end
+end
+
+function Kaitun.heroName(key, d)
+    if not key then return "?" end
+    local ok, form = pcall(Defs.Form, key, d and type(d.evo) == "table" and d.evo[key] == true or false)
+    if ok and type(form) == "table" and type(form.name) == "string" then return form.name end
+    local def = Defs.Chars and Defs.Chars[key]
+    return def and def.name or tostring(key)
+end
+
+function Kaitun.teamPower(d, team)
+    local proxy = setmetatable({ team = team }, { __index = d })
+    local ok, power = pcall(Meta.TeamPower, proxy)
+    return ok and tonumber(power) or 0
+end
+
+function Kaitun.teamPowerNow(d)
+    local ok, power = pcall(Meta.TeamPower, d)
+    return ok and tonumber(power) or 0
+end
+
+function Kaitun.sameTeam(a, b)
+    a, b = a or {}, b or {}
+    if #a ~= #b then return false end
+    for i = 1, #a do
+        if a[i] ~= b[i] then return false end
+    end
+    return true
+end
+
+function Kaitun.setBusy(name, limit)
+    local st = Kaitun.st
+    st.busy = name
+    st.busySince = os.clock()
+    st.busyLimit = limit or 480
+    st.own[name] = true
+end
+
+function Kaitun.finishRun(reason)
+    local st = Kaitun.st
+    if st.busy then st.own[st.busy] = nil end
+    table.clear(st.own)
+    st.busy = nil
+    st.busySince = 0
+    if st.teamHold then pcall(Kaitun.restoreTeam) end
+    if state.battleMode == "other" then
+        state.battleMode = "infinite"
+        state.battleActive = false
+    end
+    st.modes.lastEndAt = os.clock()
+    if reason and tostring(reason) ~= "" then Kaitun.note(tostring(reason)) end
+end
+
+function Kaitun.isBusy()
+    local st = Kaitun.st
+    return st.busy ~= nil or st.teamHold == true
+end
+
+function Kaitun.modesActive()
+    return Kaitun.want("KAITUN_AUTO_RUSH")
+        or Kaitun.want("KAITUN_AUTO_ELEM_RUSH")
+        or Kaitun.want("KAITUN_AUTO_WORLD_BOSS")
+        or Kaitun.want("KAITUN_AUTO_GUILD_BOSS")
+        or Kaitun.want("KAITUN_AUTO_DUNGEON")
+        or Kaitun.want("KAITUN_AUTO_STORY_REPLAY")
+end
+
+function Kaitun.guardBattleModes()
+    return Kaitun.isBusy() or Kaitun.modesActive()
+end
+
+function Kaitun.strongestTeam(d)
+    local used, pick = {}, {}
+    local function add(role, count, focus)
+        local ids = pickBestForRole(d, role, count, focus, used)
+        for _, id in ipairs(ids or {}) do
+            pick[#pick + 1] = id
+            used[id] = true
+        end
+    end
+    add("fighter", 2, FOCUS_FIGHTERS)
+    add("support", 1, FOCUS_SUPPORT)
+    add("healer", 1, FOCUS_HEALER)
+    local size = tonumber(Defs.TeamSize) or 4
+    if #pick < size then
+        local extras = {}
+        for id in pairs(d.owned or {}) do
+            if not used[id] and Defs.Chars[id] then
+                extras[#extras + 1] = { id = id, score = unitRankScore(d, id, nil) }
+            end
+        end
+        table.sort(extras, function(a, b) return a.score > b.score end)
+        for _, item in ipairs(extras) do
+            pick[#pick + 1] = item.id
+            used[item.id] = true
+            if #pick >= size then break end
+        end
+    end
+    return pick
+end
+
+function Kaitun.swapToTeam(pick)
+    local st = Kaitun.st
+    if type(pick) ~= "table" or #pick == 0 then return false end
+    local d = Kaitun.data()
+    if not d then return false end
+    local cur = d.team or {}
+    if not st.teamHold then
+        st.savedTeam = table.clone(cur)
+    end
+    st.teamHold = true
+    st.holdAt = os.clock()
+    if Kaitun.sameTeam(cur, pick) then return true end
+    fire("SetTeam", pick)
+    d.team = table.clone(pick)
+    task.wait(0.5)
+    return true
+end
+
+function Kaitun.restoreTeam()
+    local st = Kaitun.st
+    if not st.teamHold then return false end
+    local prev = st.savedTeam
+    st.teamHold = false
+    st.savedTeam = nil
+    if type(prev) ~= "table" or #prev == 0 then return false end
+    local d = Kaitun.data()
+    local cur = d and d.team or {}
+    if Kaitun.sameTeam(cur, prev) then return false end
+    fire("SetTeam", prev)
+    if d then d.team = table.clone(prev) end
+    return true
+end
+
+function Kaitun.closeStoryResults()
+    local st = Kaitun.st
+    if st.busy or os.clock() - (st.modes.lastEndAt or -100) > 90 then return end
+    local ui = Kaitun.mod("StoryUI", true)
+    if ui and type(ui.InStory) == "function" then
+        local ok, value = pcall(ui.InStory)
+        if ok and value == true then
+            invoke("Story", "leave")
+            task.wait(0.5)
+        end
+    end
+end
+
+function Kaitun.busyRefusal(reply)
+    local text = string.lower(Kaitun.replyText(reply))
+    if not (string.find(text, "finish", 1, true) or string.find(text, "already in", 1, true)) then
+        return false
+    end
+    Kaitun.st.modes.nextModeAt = os.clock() + 4
+    return true
+end
+
+-- Webhook -------------------------------------------------------------------------
+function Kaitun.requestFn()
+    local ok, v = pcall(function() return request end)
+    if ok and type(v) == "function" then return v end
+    ok, v = pcall(function() return http_request end)
+    if ok and type(v) == "function" then return v end
+    ok, v = pcall(function() return syn and syn.request end)
+    if ok and type(v) == "function" then return v end
+    ok, v = pcall(function() return http and http.request end)
+    if ok and type(v) == "function" then return v end
+    return nil
+end
+
+function Kaitun.webhookValid(url)
+    url = tostring(url or "")
+    for _, host in ipairs({ "discord.com", "discordapp.com", "ptb.discord.com", "canary.discord.com" }) do
+        if string.sub(url, 1, #host + 22) == "https://" .. host .. "/api/webhooks/" and #url > #host + 24 then
+            return true
+        end
+    end
+    return false
+end
+
+function Kaitun.webhookSend(title, text, color, fields, force)
+    local url = tostring(cfg.KAITUN_WEBHOOK_URL or "")
+    if not Kaitun.webhookValid(url) then return false end
+    if not force and not cfg.KAITUN_WEBHOOK_EVENTS then return false end
+    local req = Kaitun.requestFn()
+    if not req then return false end
+    local iso = "1970-01-01T00:00:00Z"
+    pcall(function() iso = DateTime.now():ToIsoDate() end)
+    local okBody, body = pcall(function()
+        return HttpService:JSONEncode({
+            username = "Zon Kaitun Hub",
+            embeds = { {
+                title = tostring(title or "Anime Pixel Legends"),
+                description = tostring(text or ""),
+                color = tonumber(color) or 0x7c5cff,
+                fields = fields,
+                footer = { text = "Anime Pixel Legends" },
+                timestamp = iso,
+            } },
+        })
+    end)
+    if not okBody or type(body) ~= "string" then return false end
+    task.spawn(pcall, req, {
+        Url = url, Method = "POST",
+        Headers = { ["Content-Type"] = "application/json" }, Body = body,
+    })
+    return true
+end
+
+function Kaitun.event(title, text, color)
+    if not cfg.KAITUN_WEBHOOK_EVENTS then return end
+    Kaitun.webhookSend(title, text, color, nil, false)
+end
+
+-- Free summon ---------------------------------------------------------------------
+function Kaitun.stepFreeSummon()
+    if not Kaitun.want("KAITUN_AUTO_FREE_SUMMON") then return end
+    local st = Kaitun.st
+    if os.clock() < (st.nextAt.freeSummon or 0) then return end
+    st.nextAt.freeSummon = os.clock() + 20
+    local d = Kaitun.data()
+    if not d or tonumber(d.tut or 2) < 2 then return end
+    local okLeft, left = pcall(Defs.FreeLeft, d, (BannerUI and type(BannerUI.Now) == "function" and BannerUI.Now()) or Kaitun.now())
+    if not okLeft or type(left) ~= "number" or left > 0 then return end
+    local feat
+    pcall(function()
+        if BannerUI and type(BannerUI.FeaturedNow) == "function" then feat = BannerUI.FeaturedNow() end
+    end)
+    local reply = invoke("Roll", 10, nil, "free", feat, nil)
+    if type(reply) == "table" and reply.ok then
+        Kaitun.note("Free x10 summon used")
+        Kaitun.event("Free summon", "Used the daily free x10 summon", 0xf0b429)
+    else
+        st.nextAt.freeSummon = os.clock() + 60
+    end
+end
+
+-- Extra claims --------------------------------------------------------------------
+function Kaitun.stepClaimsExtra()
+    if not Kaitun.want("KAITUN_AUTO_CLAIM_EXTRA") then return end
+    local st = Kaitun.st
+    if os.clock() < (st.nextAt.claimsExtra or 0) then return end
+    st.nextAt.claimsExtra = os.clock() + 15
+    local d = Kaitun.data()
+    if not d then return end
+    local claimed = 0
+    if type(Meta.Milestones) == "table" then
+        local ms = type(d.ms) == "table" and d.ms or {}
+        for _, milestone in ipairs(Meta.Milestones) do
+            if type(milestone) == "table" and milestone.sec == "index" and not ms[milestone.id] then
+                local okProg, progress = pcall(Meta.MilestoneProgress, d, milestone)
+                if okProg and (tonumber(progress) or 0) >= (tonumber(milestone.goal) or math.huge) then
+                    local reply = invoke("Claim", "milestone", milestone.id)
+                    if type(reply) == "table" and reply.ok then
+                        claimed = claimed + 1
+                        Kaitun.note("Claimed an Index milestone reward")
+                    end
+                    task.wait(0.2)
+                end
+            end
+        end
+    end
+    if type(d.offline) == "table" then
+        local reply = invoke("Claim", "offline")
+        if type(reply) == "table" and reply.ok then
+            claimed = claimed + 1
+            Kaitun.note("Claimed offline rewards")
+        end
+        task.wait(0.2)
+    end
+    if Kaitun.want("KAITUN_AUTO_WORLD_BAGS") then
+        local bags = math.floor(tonumber(d.wbBags) or (Kaitun.data() or d).wbBags or 0)
+        for _ = 1, math.min(bags, 20) do
+            if not running then break end
+            local reply = invoke("WorldBoss", "openbag")
+            if type(reply) ~= "table" or not reply.ok then break end
+            claimed = claimed + 1
+            task.wait(0.25)
+        end
+        if claimed > 0 then Kaitun.note("Opened/claimed extra rewards (" .. claimed .. ")") end
+    end
+end
+
+-- Pets: hatch + fuse --------------------------------------------------------------
+function Kaitun.stepPets()
+    local hatchEgg = Kaitun.want("KAITUN_AUTO_HATCH_EGG")
+    local hatchBeast = Kaitun.want("KAITUN_AUTO_HATCH_BEAST")
+    local fuse = Kaitun.want("KAITUN_AUTO_FUSE_PETS")
+    if not (hatchEgg or hatchBeast or fuse) then return end
+    local mod = Kaitun.mod("Pets")
+    if not mod then return end
+    local st = Kaitun.st
+    if os.clock() < (st.nextAt.pets or 0) then return end
+    st.nextAt.pets = os.clock() + 5
+    local d = Kaitun.data()
+    if not d then return end
+    if hatchEgg or hatchBeast then
+        local kinds = {}
+        if hatchEgg then kinds[#kinds + 1] = "egg" end
+        if hatchBeast then kinds[#kinds + 1] = "beast" end
+        for _, kind in ipairs(kinds) do
+            local okEggs, eggs = pcall(mod.Eggs, d, kind)
+            local okRoom, room = pcall(mod.Room, d)
+            eggs = okEggs and tonumber(eggs) or 0
+            room = okRoom and tonumber(room) or 0
+            local count = math.min(eggs, tonumber(mod.HatchMany) or 10, room)
+            if count > 0 then
+                local reply = invoke("Pet", kind == "beast" and "beast" or "hatch", count)
+                if type(reply) == "table" and reply.ok then
+                    pcall(mod.AddEggs, d, kind, -count)
+                    Kaitun.note("Hatched " .. count .. (kind == "beast" and " beast egg(s)" or " pet egg(s)"))
+                else
+                    Kaitun.note("Hatch refused: " .. Kaitun.replyText(reply))
+                    st.nextAt.pets = os.clock() + 30
+                end
+                return
+            end
+        end
+    end
+    if fuse and type(d.petBag) == "table" then
+        local maxStars = tonumber(mod.MaxStars) or 5
+        local order = {}
+        if d.petId and d.petBag[d.petId] then order[1] = d.petId end
+        for id in pairs(d.petBag) do
+            if id ~= d.petId then order[#order + 1] = id end
+        end
+        for _, id in ipairs(order) do
+            local pet = d.petBag[id]
+            if type(pet) == "table" and not pet.lk and (tonumber(pet.st) or 0) < maxStars then
+                local okF, fodder = pcall(mod.Fodder, d, id)
+                local food = okF and fodder and d.petBag[fodder]
+                local okSkin, fodderSkin = pcall(mod.SkinOn, d, fodder)
+                if food and fodder ~= d.petId and not food.lk and not (okSkin and fodderSkin) then
+                    local reply = invoke("Pet", "fuse", id, fodder)
+                    if type(reply) == "table" and reply.ok then
+                        pet.st = tonumber(reply.stars) or pet.st
+                        d.petBag[fodder] = nil
+                        local okName, def = pcall(function() return mod.Defs and mod.Defs[pet.k] end)
+                        Kaitun.note("Fused " .. tostring(okName and def and def.name or pet.k) .. " to " .. tostring(reply.stars) .. " stars")
+                    else
+                        st.nextAt.pets = os.clock() + 30
+                    end
+                    return
+                end
+            end
+        end
+    end
+end
+
+-- Ramen ---------------------------------------------------------------------------
+function Kaitun.stepRamen()
+    if not Kaitun.want("KAITUN_AUTO_RAMEN") then return end
+    local mod = Kaitun.mod("Ramen")
+    if not mod then return end
+    local st = Kaitun.st
+    if os.clock() < (st.nextAt.ramen or 0) then return end
+    st.nextAt.ramen = os.clock() + 10
+    local d = Kaitun.data()
+    if not d then return end
+    local current, left = nil, 0
+    if type(mod.Meal) == "function" then
+        local ok, cur, sec = pcall(mod.Meal, d)
+        if ok then current, left = cur, tonumber(sec) or 0 end
+    end
+    if not current and type(d.meal) == "table" and d.meal.k then
+        current = d.meal.k
+        left = math.max(0, (tonumber(d.meal.untilT) or 0) - Kaitun.now())
+    end
+    if current and left > 300 then return end
+    if current == "taiyaki" and cfg.AUTO_TAIYAKI then return end
+    local stock = math.max(1, math.floor(tonumber(cfg.KAITUN_RAMEN_STOCK) or 1))
+    for _, id in ipairs(Kaitun.MEAL_ORDER) do
+        local okFood, have = pcall(mod.Food, d, id)
+        have = okFood and tonumber(have) or 0
+        if have < stock then
+            local okMax, max = pcall(mod.MaxCook, d, id)
+            max = okMax and tonumber(max) or 0
+            if max > 0 then
+                local wantCook = math.min(stock - have, max)
+                for _ = 1, wantCook do
+                    if not running then break end
+                    local cooked = invoke("Ramen", "cook", id, 1)
+                    if type(cooked) ~= "table" or not cooked.ok then break end
+                    have = have + 1
+                    d.foods = type(d.foods) == "table" and d.foods or {}
+                    d.foods[id] = (tonumber(d.foods[id]) or 0) + 1
+                    task.wait(0.15)
+                end
+            end
+        end
+        if have > 0 then
+            local reply = invoke("Ramen", "eat", id, current ~= nil and current ~= id)
+            if type(reply) == "table" and reply.need == "replace" then
+                reply = invoke("Ramen", "eat", id, true)
+            end
+            if type(reply) == "table" and reply.ok then
+                d.meal = { k = id, untilT = Kaitun.now() + (tonumber(reply.left) or 3600) }
+                Kaitun.note("Ate " .. tostring(id))
+            else
+                st.nextAt.ramen = os.clock() + 60
+                Kaitun.note("Ramen refused: " .. Kaitun.replyText(reply))
+            end
+            return
+        end
+    end
+    st.nextAt.ramen = os.clock() + 120
+end
+
+-- Tavern --------------------------------------------------------------------------
+function Kaitun.stepTavern()
+    if not Kaitun.want("KAITUN_AUTO_TAVERN") then return end
+    local mod = Kaitun.mod("Tavern")
+    if not mod then return end
+    local st = Kaitun.st
+    if os.clock() < (st.nextAt.tavern or 0) then return end
+    st.nextAt.tavern = os.clock() + 30
+    local d = Kaitun.data()
+    if not d then return end
+    if (d.guild or "") == "" then
+        Kaitun.note("Join a guild to use the tavern board")
+        return
+    end
+    local now = Kaitun.now()
+    if type(mod.Now) == "function" then
+        local ok, v = pcall(mod.Now)
+        if ok and tonumber(v) then now = tonumber(v) end
+    end
+    local okRuns, runs = pcall(mod.Runs, d, now)
+    runs = okRuns and type(runs) == "table" and runs or {}
+    for _, run in ipairs(runs) do
+        if (tonumber(run.left) or 1) <= 0 then
+            local reply = invoke("Tavern", "collect", run.slot)
+            if type(reply) == "table" and reply.ok ~= false then
+                Kaitun.note("Collected a tavern quest")
+            end
+            st.nextAt.tavern = os.clock() + 4
+            return
+        end
+    end
+    local slots = tonumber(mod.SlotCount and mod.SlotCount(d)) or 0
+    if slots - #runs <= 0 then
+        Kaitun.note("All tavern slots are busy")
+        return
+    end
+    local okToday, day, seed, taken = pcall(mod.Today, d, now)
+    if not okToday then return end
+    local okBoard, board = pcall(mod.Board, LocalPlayer.UserId, day, seed)
+    board = okBoard and type(board) == "table" and board or {}
+    local busy = {}
+    for _, key in ipairs(d.team or {}) do busy[key] = true end
+    for _, run in ipairs(runs) do
+        for _, key in ipairs(type(run.run) == "table" and run.run.f or {}) do busy[key] = true end
+    end
+    local pool = {}
+    for key in pairs(d.owned or {}) do
+        if not busy[key] then pool[#pool + 1] = key end
+    end
+    table.sort(pool, function(a, b)
+        local la = tonumber(Defs.LevelOf(d, a)) or 1
+        local lb = tonumber(Defs.LevelOf(d, b)) or 1
+        return la > lb
+    end)
+    local count = tonumber(mod.Count and mod.Count(d)) or 0
+    for index = 1, math.min(#board, count) do
+        local mission = board[index]
+        if type(mission) == "table" and not (type(taken) == "table" and taken[tostring(index)]) then
+            local party, used = {}, {}
+            local size = tonumber(mission.size) or 0
+            for _, req in ipairs(mission.reqs or {}) do
+                local have = 0
+                for _, key in ipairs(party) do
+                    if mod.Fits and mod.Fits(req, key) then have = have + 1 end
+                end
+                for _, key in ipairs(pool) do
+                    if have >= (tonumber(req.n) or 1) or #party >= size then break end
+                    if not used[key] and mod.Fits and mod.Fits(req, key) then
+                        used[key] = true
+                        party[#party + 1] = key
+                        have = have + 1
+                    end
+                end
+            end
+            for _, key in ipairs(pool) do
+                if #party >= size then break end
+                if not used[key] then
+                    used[key] = true
+                    party[#party + 1] = key
+                end
+            end
+            local okMet, met = pcall(mod.Met, d, mission, party)
+            if okMet and type(met) == "table" and met.full and met.all then
+                local reply = invoke("Tavern", "send", mission.idx, party)
+                if type(reply) == "table" and reply.ok then
+                    Kaitun.note("Sent " .. #party .. " heroes on " .. tostring(mission.name or "a tavern quest"))
+                else
+                    Kaitun.note("Tavern: " .. Kaitun.replyText(reply))
+                    st.nextAt.tavern = os.clock() + 300
+                end
+                return
+            end
+        end
+    end
+    Kaitun.note("No tavern quest your free heroes can take right now")
+end
+
+-- Guild ---------------------------------------------------------------------------
+function Kaitun.gearCount(d)
+    local count = 0
+    for _ in pairs(type(d) == "table" and type(d.gear) == "table" and d.gear or {}) do count = count + 1 end
+    return count
+end
+
+function Kaitun.claimGuildGoals(info)
+    local function claimList(list, action, label)
+        for _, goal in pairs(type(list) == "table" and list or {}) do
+            if type(goal) == "table" and goal.got ~= true and (tonumber(goal.have) or 0) >= (tonumber(goal.goal) or math.huge) then
+                local reply = invoke("Guild", action, goal.id)
+                if type(reply) == "table" and reply.ok then
+                    Kaitun.note("Claimed a guild " .. label)
+                end
+                task.wait(0.4)
+            end
+        end
+    end
+    claimList(type(info.quests) == "table" and info.quests.list, "quest", "quest")
+    claimList(info.milestones, "milestone", "milestone")
+end
+
+function Kaitun.openGuildBags(d)
+    if not Kaitun.want("KAITUN_AUTO_GUILD_BAGS") then return end
+    local PetsMod = Kaitun.mod("Pets")
+    local field = PetsMod and type(PetsMod.LootBag) == "table" and PetsMod.LootBag.field or "lootBags"
+    local opened = 0
+    local room = (tonumber(Meta.GearCap) or 100) - Kaitun.gearCount(d) - 5
+    local bags = math.floor(tonumber(d[field]) or 0)
+    while opened < bags and opened < room and opened < 10 and running do
+        local reply = invoke("Guild", "openbag")
+        if type(reply) ~= "table" or not reply.ok then break end
+        opened = opened + 1
+        local got = type(reply.msg) == "table" and reply.msg or {}
+        if got.unit then
+            Kaitun.note("Guild bag: " .. Kaitun.heroName(got.unit, d) .. "!")
+        elseif type(got.item) == "table" then
+            local okName, name = pcall(Meta.GearName, got.item)
+            local rar = type(Meta.GearRarities) == "table" and Meta.GearRarities[got.item.r]
+            local text = tostring(okName and name or "gear") .. (rar and (" (" .. tostring(rar.name) .. ")") or "")
+            Kaitun.note("Guild bag: " .. text)
+        else
+            Kaitun.note("Opened a guild bag")
+        end
+        task.wait(0.5)
+    end
+end
+
+function Kaitun.guildShop(d)
+    if not Kaitun.want("KAITUN_AUTO_GUILD_SHOP") then return end
+    local TokenShop = Kaitun.mod("TokenShop")
+    local GuildMod = Kaitun.mod("Guild")
+    local TavernMod = Kaitun.mod("Tavern")
+    if not (TokenShop and GuildMod and TavernMod) then return end
+    local now = Kaitun.now()
+    if type(TavernMod.Now) == "function" then
+        local ok, v = pcall(TavernMod.Now)
+        if ok and tonumber(v) then now = tonumber(v) end
+    end
+    local okWeek, week = pcall(GuildMod.Week, Meta.Day(now))
+    local okLeft, weekLeft = pcall(GuildMod.WeekLeft, now)
+    if not okWeek or not okLeft then return end
+    weekLeft = tonumber(weekLeft) or 0
+    local order = table.clone(Kaitun.GUILD_SHOP_ORDER)
+    local st = Kaitun.st
+    if string.sub(st.modes.erText or "", 1, 19) == "Element Rush: ready" or (st.modes.erWins or 0) > 0 then
+        table.insert(order, 1, "ekey")
+    end
+    local reserve = math.max(0, tonumber(cfg.KAITUN_GUILD_RESERVE) or 0)
+    local tries = 0
+    for _, id in ipairs(order) do
+        while running and tries < 30 do
+            tries = tries + 1
+            d = Kaitun.data() or d
+            local item = TokenShop.Item and TokenShop.Item("guild", id) or nil
+            local okStock, stock = pcall(TokenShop.Left, d, "guild", id, week, d.day)
+            if not item or not okStock or (tonumber(stock) or 0) <= 0 then break end
+            local coins = tonumber(TokenShop.Coins and TokenShop.Coins(d, "guild")) or 0
+            local keep = weekLeft > 86400 and reserve or 0
+            if coins < (tonumber(item.price) or 0) + keep then
+                if weekLeft > 86400 then
+                    Kaitun.note(string.format("Guild shop: %d/%d tokens for %s", coins, tonumber(item.price) or 0, string.lower(tostring(item.name or id))))
+                    return
+                end
+                break
+            end
+            local reply = invoke("TokenShop", "buy", "guild", id)
+            if type(reply) ~= "table" or not reply.ok then
+                Kaitun.note("Guild shop refused: " .. Kaitun.replyText(reply))
+                return
+            end
+            Kaitun.note("Guild shop: bought " .. string.lower(tostring(item.name or id)))
+            task.wait(0.8)
+        end
+    end
+end
+
+function Kaitun.stepGuild()
+    local core = Kaitun.want("KAITUN_AUTO_GUILD")
+    local bags = Kaitun.want("KAITUN_AUTO_GUILD_BAGS")
+    local shop = Kaitun.want("KAITUN_AUTO_GUILD_SHOP")
+    if not (core or bags or shop) then return end
+    local st = Kaitun.st
+    if os.clock() < (st.nextAt.guild or 0) then return end
+    st.nextAt.guild = os.clock() + 120
+    local d = Kaitun.data()
+    if not d then return end
+    if (d.guild or "") == "" then
+        Kaitun.note("Not in a guild")
+        if bags then Kaitun.openGuildBags(d) end
+        return
+    end
+    if core then
+        local checkin = invoke("Guild", "checkin")
+        if type(checkin) == "table" and checkin.ok then Kaitun.note("Guild daily check-in done") end
+        task.wait(0.2)
+        local claim = invoke("Guild", "claim")
+        if type(claim) == "table" and claim.ok then Kaitun.note("Opened the guild chest") end
+        task.wait(0.2)
+        local boss = invoke("Guild", "bossclaim")
+        if type(boss) == "table" and boss.ok then Kaitun.note("Claimed guild boss rewards") end
+        task.wait(0.2)
+        local view = invoke("Guild", "view")
+        if type(view) == "table" and view.ok and type(view.guild) == "table" then
+            Kaitun.claimGuildGoals(view.guild)
+        end
+    end
+    Kaitun.guildShop(Kaitun.data() or d)
+    if bags then Kaitun.openGuildBags(Kaitun.data() or d) end
+end
+
+-- Gear extras: limit break, reforge, craft, mythic craft ---------------------------
+function Kaitun.heroPotential(d, key)
+    local okLv, cap = pcall(Defs.LevelOf, d, key)
+    local maxLevel = okLv and type(cap) == "table" and tonumber(cap.cap or cap.max or cap.level or cap[2]) or nil
+    if not maxLevel then
+        local ok2, _, cap2 = pcall(Defs.LevelOf, setmetatable({ evo = setmetatable({ [key] = true }, { __index = type(d.evo) == "table" and d.evo or {} }) }, { __index = d }), key)
+        maxLevel = ok2 and tonumber(cap2) or 80
+    end
+    local lv = type(d.lv) == "table" and table.clone(d.lv) or {}
+    local evo = type(d.evo) == "table" and table.clone(d.evo) or {}
+    local owned = table.clone(d.owned or {})
+    lv[key] = maxLevel
+    evo[key] = true
+    owned[key] = tonumber(owned[key]) or 0
+    local proxy = setmetatable({ team = { key }, lv = lv, evo = evo, owned = owned, equip = {} }, { __index = d })
+    local ok, power = pcall(Meta.TeamPower, proxy)
+    return ok and tonumber(power) or 0
+end
+
+function Kaitun.stepLimitBreak(d)
+    if not Kaitun.want("KAITUN_AUTO_LIMIT_BREAK") then return end
+    local st = Kaitun.st
+    if os.clock() < (st.nextAt.limitBreak or 0) then return end
+    st.nextAt.limitBreak = os.clock() + 30
+    local pick, pickPiece, pickCopies
+    for _, key in ipairs(d.team or {}) do
+        for _, id in pairs(type(d.equip) == "table" and type(d.equip[key]) == "table" and d.equip[key] or {}) do
+            local piece = type(d.gear) == "table" and d.gear[id] or nil
+            if piece then
+                local okNeed, need = pcall(Meta.BreakNeed, piece)
+                need = okNeed and tonumber(need) or nil
+                if need and (not pickPiece or (tonumber(piece.l) or 0) < (tonumber(pickPiece.l) or 0)) then
+                    local okCost, cost = pcall(Meta.BreakCost, piece)
+                    local okDupes, dupes = pcall(Meta.BreakDupes, d, id)
+                    if okCost and (tonumber(cost) or 0) == 0 and okDupes and type(dupes) == "table" and #dupes >= need then
+                        pick, pickPiece, pickCopies = id, piece, table.move(dupes, 1, need, 1, {})
+                    end
+                end
+            end
+        end
+    end
+    if not pick then return end
+    local reply = invoke("Gear", "limit", pick, pickCopies)
+    if type(reply) == "table" and reply.ok then
+        for _, id in ipairs(pickCopies) do d.gear[id] = nil end
+        pickPiece.l = type(reply.extra) == "table" and tonumber(reply.extra.l) or (tonumber(pickPiece.l) or 0) + 1
+        local EquipMod = Kaitun.mod("Equip")
+        local def = EquipMod and type(EquipMod.Defs) == "table" and EquipMod.Defs[pickPiece.t]
+        Kaitun.note("Limit Break: " .. tostring(def and def.name or "gear") .. " is now +" .. tostring(pickPiece.l))
+        st.nextAt.limitBreak = os.clock() + 1.5
+    else
+        st.nextAt.limitBreak = os.clock() + 120
+        Kaitun.note("Limit Break refused: " .. Kaitun.replyText(reply))
+    end
+end
+
+function Kaitun.stepReforge(d)
+    if not Kaitun.want("KAITUN_AUTO_REFORGE") then return end
+    local EquipMod = Kaitun.mod("Equip")
+    if not EquipMod then return end
+    local st = Kaitun.st
+    if os.clock() < (st.nextAt.reforge or 0) then return end
+    st.nextAt.reforge = os.clock() + 3
+    local function powerWith(id, stats)
+        local copy = {}
+        for key, piece in pairs(d.gear or {}) do copy[key] = piece end
+        if id and copy[id] then
+            local piece = table.clone(copy[id])
+            piece.s = stats
+            copy[id] = piece
+        end
+        local ok, power = pcall(Meta.TeamPower, setmetatable({ gear = copy }, { __index = d }))
+        return ok and tonumber(power) or 0
+    end
+    local function rollAt(piece, quality)
+        local stats = {}
+        for stat, value in pairs(piece.s or {}) do
+            local okRange, low, high = pcall(EquipMod.Range, piece.t, stat)
+            if okRange and type(low) == "number" and type(high) == "number" then
+                stats[stat] = low + quality * (high - low)
+            else
+                stats[stat] = value
+            end
+        end
+        return stats
+    end
+    local function settle(id, stats)
+        local piece = d.gear and d.gear[id]
+        if not piece then
+            invoke("Gear", "keep")
+            return nil, false
+        end
+        if powerWith(id, stats) > powerWith(nil) + 0.5 then
+            local reply = invoke("Gear", "take")
+            if type(reply) == "table" and reply.ok then
+                piece.s = stats
+                return reply, true
+            end
+            return reply, false
+        end
+        return invoke("Gear", "keep"), false
+    end
+    if type(d.smithPending) == "table" and type(d.smithPending.s) == "table" then
+        settle(d.smithPending.id, d.smithPending.s)
+        d.smithPending = nil
+    end
+    local base = powerWith(nil)
+    local pick, pickGain = nil, 0
+    for _, key in ipairs(d.team or {}) do
+        for _, id in pairs(type(d.equip) == "table" and type(d.equip[key]) == "table" and d.equip[key] or {}) do
+            local piece = d.gear and d.gear[id]
+            if piece and type(piece.s) == "table" then
+                local gain = powerWith(id, rollAt(piece, 0.9)) - base
+                if gain > pickGain then pick, pickGain = id, gain end
+            end
+        end
+    end
+    local okCost, costInfo = pcall(Meta.ReforgeCostOf, pick and d.gear[pick])
+    local cost = okCost and type(costInfo) == "table" and tonumber(costInfo.ore) or math.huge
+    if not pick or pickGain < 40 then
+        st.nextAt.reforge = os.clock() + 600
+        return
+    elseif (tonumber(d.ore) or 0) < cost then
+        st.nextAt.reforge = os.clock() + 300
+        return
+    end
+    local piece = d.gear[pick]
+    local before = powerWith(nil)
+    for _ = 1, 6 do
+        if (tonumber(d.ore) or 0) < cost or not running then break end
+        local reply = invoke("Gear", "reforge", pick)
+        local stats = type(reply) == "table" and reply.ok and type(reply.extra) == "table" and reply.extra.s
+        if type(stats) ~= "table" then
+            st.nextAt.reforge = os.clock() + 120
+            Kaitun.note("Reforge refused: " .. Kaitun.replyText(reply))
+            break
+        end
+        d.ore = (tonumber(d.ore) or 0) - cost
+        local settled, took = settle(pick, stats)
+        if type(settled) ~= "table" or not settled.ok then
+            st.nextAt.reforge = os.clock() + 120
+            Kaitun.note("Reforge keep/take refused: " .. Kaitun.replyText(settled))
+            break
+        end
+        task.wait(0.25)
+    end
+    local gained = powerWith(nil) - before
+    if gained >= 1 then
+        local def = EquipMod.Defs and EquipMod.Defs[piece.t]
+        Kaitun.note("Reforged " .. tostring(def and def.name or "gear") .. ": +" .. tostring(math.floor(gained)) .. " power")
+    end
+end
+
+function Kaitun.stepCraftGear(d)
+    if not Kaitun.want("KAITUN_AUTO_CRAFT_GEAR") then return end
+    local EquipMod = Kaitun.mod("Equip")
+    if not EquipMod then return end
+    local st = Kaitun.st
+    if os.clock() < (st.nextAt.craft or 0) then return end
+    st.nextAt.craft = os.clock() + 60
+    local owned = {}
+    for _, piece in pairs(type(d.gear) == "table" and d.gear or {}) do
+        owned[piece.t] = (owned[piece.t] or 0) + 1
+    end
+    for _, map in ipairs(EquipMod.MapOrder or {}) do
+        local okReached, reached = pcall(Meta.MapReached, d, map)
+        local okFrags, frags = pcall(Meta.Frags, d, map)
+        frags = okFrags and tonumber(frags) or 0
+        if okReached and reached and frags >= 150 and Kaitun.gearCount(d) < (tonumber(Meta.GearCap) or 100) then
+            local pick, pickOwned, pickCost
+            for key, def in pairs(EquipMod.Defs or {}) do
+                local okCost, cost = pcall(Meta.CraftCostOf, key)
+                if okCost and type(cost) == "table" and cost.map == map and (tonumber(def.r) or 0) >= 4 and (tonumber(cost.frags) or math.huge) <= frags then
+                    if not pick or (owned[key] or 0) < pickOwned then
+                        pick, pickOwned, pickCost = key, owned[key] or 0, cost
+                    end
+                end
+            end
+            if pick then
+                local reply = invoke("Gear", "craft", pick)
+                if type(reply) == "table" and reply.ok then
+                    local name = EquipMod.Defs[pick] and EquipMod.Defs[pick].name or pick
+                    Kaitun.note("Crafted a Legendary: " .. tostring(name) .. " (" .. tostring(pickCost.frags) .. " " .. tostring(map) .. " fragments)")
+                else
+                    Kaitun.note("Craft refused: " .. Kaitun.replyText(reply))
+                end
+                return
+            end
+        end
+    end
+end
+
+function Kaitun.stepMythicCraft(d)
+    if not Kaitun.want("KAITUN_AUTO_MYTHIC_CRAFT") then return end
+    local st = Kaitun.st
+    if os.clock() < (st.nextAt.mythic or 0) then return end
+    st.nextAt.mythic = os.clock() + 30
+    local cost = tonumber(Defs.MythicCraftCost) or 10
+    if (tonumber(d.mythicTokens) or 0) < cost then return end
+    local okList, list = pcall(Defs.MythicList)
+    local maxStars = tonumber(Defs.MaxStars) or 5
+    local pick, pickPower
+    for _, entry in ipairs(okList and type(list) == "table" and list or {}) do
+        local key = type(entry) == "table" and (entry.id or entry.key) or entry
+        if type(key) == "string" then
+            local stars = d.owned[key] ~= nil and ((tonumber(d.owned[key]) or 0) + (type(d.dupes) == "table" and tonumber(d.dupes[key]) or 0)) or -1
+            if stars < maxStars then
+                local potential = Kaitun.heroPotential(d, key)
+                if not pick or potential > pickPower then pick, pickPower = key, potential end
+            end
+        end
+    end
+    if not pick then return end
+    local isNew = d.owned[pick] == nil
+    local reply = invoke("Gear", "mythic", pick)
+    if type(reply) == "table" and reply.ok then
+        Kaitun.note("Crafted a Mythic: " .. Kaitun.heroName(pick, d) .. (isNew and " joined you!" or " +1"))
+    else
+        st.nextAt.mythic = os.clock() + 300
+        Kaitun.note("Mythic craft refused: " .. Kaitun.replyText(reply))
+    end
+end
+
+function Kaitun.stepGearExtras()
+    local any = Kaitun.want("KAITUN_AUTO_LIMIT_BREAK") or Kaitun.want("KAITUN_AUTO_REFORGE")
+        or Kaitun.want("KAITUN_AUTO_CRAFT_GEAR") or Kaitun.want("KAITUN_AUTO_MYTHIC_CRAFT")
+    if not any then return end
+    local d = Kaitun.data()
+    if not d or type(d.gear) ~= "table" then return end
+    Kaitun.stepLimitBreak(d)
+    Kaitun.stepReforge(d)
+    Kaitun.stepCraftGear(d)
+    Kaitun.stepMythicCraft(d)
+end
+
+-- Bond focus ----------------------------------------------------------------------
+function Kaitun.stepBond()
+    if not Kaitun.want("KAITUN_AUTO_BOND") then return end
+    local st = Kaitun.st
+    if os.clock() < (st.nextAt.bond or 0) then return end
+    st.nextAt.bond = os.clock() + 20
+    local d = Kaitun.data()
+    if not d or type(d.team) ~= "table" then return end
+    local Bond = Kaitun.mod("Bond")
+    if not Bond or type(Bond.Need) ~= "table" then return end
+    local top = Bond.Need[Bond.Max]
+    local best, bestLeft, maxed = nil, math.huge, 0
+    for _, key in ipairs(d.team) do
+        if d.owned[key] ~= nil then
+            local xp = Bond.Xp(d, key)
+            if xp >= top then
+                maxed = maxed + 1
+            else
+                local lv = Bond.Level(xp)
+                local left = (Bond.Need[lv + 1] or top) - xp
+                if left < bestLeft then best, bestLeft = key, left end
+            end
+        end
+    end
+    if not best then
+        st.bondText = string.format("Bond: your whole team is max bond (%d/%d)", maxed, #d.team)
+        return
+    end
+    local now = Bond.Focus(d, d.team)
+    if now ~= best and d.bondOn ~= best then
+        local reply = invoke("Bond", "focus", best)
+        if type(reply) == "table" and reply.ok then
+            d.bondOn = best
+            st.bondText = "Bond focus set to " .. Kaitun.heroName(best, d)
+            Kaitun.note(st.bondText)
+        end
+    end
+end
+
+-- Revive token --------------------------------------------------------------------
+function Kaitun.stepRevive()
+    if not Kaitun.want("KAITUN_AUTO_REVIVE") then return end
+    local ReviveUI = Kaitun.mod("ReviveUI", true)
+    if not ReviveUI or type(ReviveUI.IsOpen) ~= "function" then return end
+    local okOpen, open = pcall(ReviveUI.IsOpen)
+    if not okOpen or open ~= true then return end
+    local d = Kaitun.data()
+    local tokens = d and tonumber(d.reviveTokens) or 0
+    if tokens <= 0 then return end
+    local st = Kaitun.st
+    local inFight = st.busy ~= nil or (state.battleActive == true and state.battleMode ~= "infinite")
+    if not inFight then return end
+    if os.clock() - (st.revivedAt or 0) < 3 then return end
+    st.revivedAt = os.clock()
+    local reply = invoke("Revive", "token")
+    if type(reply) == "table" and reply.ok then
+        Kaitun.note("Used a revive token (" .. tostring(tokens - 1) .. " left)")
+    end
+end
+
+-- Target priority ------------------------------------------------------------------
+function Kaitun.stepTarget()
+    local mode = cfg.KAITUN_TARGET_MODE
+    if mode ~= "LOWEST_HP" and mode ~= "BOSS_FIRST" then return end
+    local Field = Kaitun.mod("Field", true)
+    if not Field or type(Field.views) ~= "table" then return end
+    local pick, pickHp, pickBoss = nil, math.huge, false
+    for id, view in pairs(Field.views) do
+        if type(view) == "table" and view.side == "foe" and view.alive and (tonumber(view.hp) or 0) > 0 then
+            local hp = tonumber(view.hp)
+            local boss = view.boss == true or view.elite == true
+            local better
+            if mode == "BOSS_FIRST" and boss ~= pickBoss then
+                better = boss
+            else
+                better = hp < pickHp
+            end
+            if better then pick, pickHp, pickBoss = view.id or id, hp, boss end
+        end
+    end
+    local st = Kaitun.st
+    if pick and Field.focus ~= pick and (st.lastTarget ~= pick or os.clock() - (st.targetAt or 0) > 2) then
+        st.lastTarget, st.targetAt = pick, os.clock()
+        fire("Target", pick)
+    end
+end
+
+-- Wave reset ----------------------------------------------------------------------
+function Kaitun.stepWaveReset()
+    if not Kaitun.want("KAITUN_AUTO_WAVE_RESET") then return end
+    if type(Defs.WaveReset) ~= "function" then return end
+    local st = Kaitun.st
+    if os.clock() < (st.nextAt.waveReset or 0) then return end
+    st.nextAt.waveReset = os.clock() + 3
+    local d = Kaitun.data()
+    if not d then return end
+    local okWant, wanted = pcall(Defs.WaveReset, cfg.KAITUN_WAVE_RESET_AT)
+    wanted = okWant and tonumber(wanted) or 0
+    local have = type(d.opts) == "table" and tonumber(d.opts.waveReset) or 0
+    local best = tonumber(d.best) or 0
+    if wanted >= 1 and best >= wanted then
+        if have ~= 0 then
+            fire("Setting", "opt", { "waveReset", 0 })
+            d.opts = type(d.opts) == "table" and d.opts or {}
+            d.opts.waveReset = 0
+            st.waveResetText = "Off: best wave " .. tostring(best) .. " is already at or past " .. tostring(wanted)
+        end
+    elseif wanted >= 1 then
+        if have ~= wanted then
+            fire("Setting", "opt", { "waveReset", wanted })
+            d.opts = type(d.opts) == "table" and d.opts or {}
+            d.opts.waveReset = wanted
+            st.waveResetText = "Infinite restarts after wave " .. tostring(wanted)
+        end
+    else
+        st.waveResetText = "Type the wave to restart after"
+    end
+end
+
+-- Boss Rush -----------------------------------------------------------------------
+function Kaitun.rushRec()
+    local BossRush = Kaitun.mod("BossRush")
+    local rush = BossRush and type(BossRush.Rushes) == "table" and BossRush.Rushes[1]
+    if not rush then return math.huge end
+    local ok, rec = pcall(BossRush.RecPower, rush, 1)
+    return ok and tonumber(rec) and tonumber(rec) * 1.3 or math.huge
+end
+
+function Kaitun.tryRush(d)
+    if not Kaitun.want("KAITUN_AUTO_RUSH") then return false end
+    local st = Kaitun.st
+    if os.clock() < (st.modes.rushPauseUntil or 0) then return false end
+    local BossRush = Kaitun.mod("BossRush")
+    local rush = BossRush and type(BossRush.Rushes) == "table" and BossRush.Rushes[1]
+    if not rush then return false end
+    local okRest, rest = pcall(BossRush.RestLeft, d.rushClearAt, Kaitun.now())
+    if okRest and (tonumber(rest) or 0) > 0 then
+        st.modes.rushPauseUntil = os.clock() + math.min(600, tonumber(rest) + 1)
+        return false
+    end
+    if Kaitun.want("KAITUN_RUSH_SAFETY_POWER") and Kaitun.teamPowerNow(d) < Kaitun.rushRec() then
+        st.modes.rushPauseUntil = os.clock() + 300
+        return false
+    end
+    Kaitun.closeStoryResults()
+    local reply = invoke("Rush", "start", rush.id)
+    if type(reply) == "table" and reply.ok then
+        Kaitun.setBusy("Boss Rush", 1200)
+        st.modes.rushWins = 0
+        Kaitun.note("Started the Boss Rush")
+        return true
+    end
+    if Kaitun.busyRefusal(reply) then return true end
+    st.modes.rushPauseUntil = os.clock() + 600
+    Kaitun.note("Boss Rush refused: " .. Kaitun.replyText(reply))
+    return false
+end
+
+-- Element Rush --------------------------------------------------------------------
+function Kaitun.elemTeam(d, bossKey)
+    local ElemRush = Kaitun.mod("ElemRush")
+    local Elements = Kaitun.mod("Elements")
+    if not ElemRush or not Elements then return {}, 0 end
+    local solo = {}
+    for key in pairs(d.owned or {}) do
+        local okAllowed, allowed = pcall(ElemRush.Allowed, bossKey, key, Elements)
+        if okAllowed and allowed then
+            solo[#solo + 1] = { key = key, power = Kaitun.teamPower(d, { key }) }
+        end
+    end
+    table.sort(solo, function(a, b) return a.power > b.power end)
+    local pick = {}
+    for index = 1, math.min(tonumber(ElemRush.TeamSize) or 4, #solo) do
+        pick[index] = solo[index].key
+    end
+    return pick, Kaitun.teamPower(d, pick)
+end
+
+function Kaitun.elemNeed(bossKey)
+    local ElemRush = Kaitun.mod("ElemRush")
+    local boss = ElemRush and type(ElemRush.Bosses) == "table" and ElemRush.Bosses[bossKey] or {}
+    local weight = math.max(tonumber(boss.hpW) or 1, tonumber(boss.atkW) or 1)
+    return (ElemRush and tonumber(ElemRush.Rec) or math.huge) * weight
+end
+
+function Kaitun.elemKeysLeft(d)
+    local ok, count = pcall(Pets.Eggs, d, "ekey")
+    if ok and tonumber(count) then return tonumber(count) end
+    return tonumber(d.elemKeys) or 0
+end
+
+function Kaitun.elemPick(d)
+    local ElemRush = Kaitun.mod("ElemRush")
+    if not ElemRush then return nil end
+    local st = Kaitun.st
+    local keys = Kaitun.elemKeysLeft(d)
+    local useKeysAllowed = cfg.KAITUN_ELEM_USE_KEYS == true
+    local best, closest
+    local freeLeft = 0
+    for _, bossKey in ipairs(type(ElemRush.List) == "table" and ElemRush.List or {}) do
+        local okLeft, left = pcall(ElemRush.WinsLeft, d, bossKey, d.day)
+        left = okLeft and tonumber(left) or 0
+        freeLeft = freeLeft + left
+        if left > 0 or (useKeysAllowed and keys > 0) then
+            local pick, power = Kaitun.elemTeam(d, bossKey)
+            local useKey = left <= 0
+            local need = Kaitun.elemNeed(bossKey) * (useKey and 1.1 or 1)
+            local lost = st.modes.erLost[bossKey]
+            local blocked = lost and (os.clock() < (lost.at or 0) + 3600 or power < (lost.power or 0) * 1.05)
+            local entry = { boss = bossKey, team = pick, power = power, need = need, key = useKey, ratio = power / need }
+            if #pick > 0 and not blocked and power >= need then
+                if not best or (best.key and not useKey) or (best.key == useKey and entry.ratio > best.ratio) then
+                    best = entry
+                end
+            end
+            if #pick > 0 and (not closest or entry.ratio > closest.ratio) then
+                closest = entry
+            end
+        end
+    end
+    local keyText = keys > 0 and (" · " .. keys .. " key" .. (keys == 1 and "" or "s")) or ""
+    if best then
+        st.modes.erText = "Element Rush: ready" .. keyText
+    elseif closest then
+        local boss = type(ElemRush.Bosses) == "table" and ElemRush.Bosses[closest.boss]
+        local names = {}
+        for _, key in ipairs(closest.team) do
+            names[#names + 1] = Kaitun.heroName(key, d)
+        end
+        st.modes.erText = string.format("Element Rush: best is %s vs %s (%s power, needs %s)%s",
+            table.concat(names, ", "), tostring(boss and boss.name or closest.boss), fmtShort(closest.power), fmtShort(closest.need), keyText)
+    elseif freeLeft <= 0 then
+        st.modes.erText = "Element Rush: all bosses beaten 3x today" .. keyText
+    else
+        st.modes.erText = "Element Rush: no heroes of the right element"
+    end
+    return best
+end
+
+function Kaitun.tryElemRush(d)
+    if not Kaitun.want("KAITUN_AUTO_ELEM_RUSH") then return false end
+    local ElemRush = Kaitun.mod("ElemRush")
+    local Elements = Kaitun.mod("Elements")
+    if not ElemRush or not Elements then return false end
+    local st = Kaitun.st
+    if os.clock() < (st.modes.erPauseUntil or 0) then return false end
+    st.modes.erPauseUntil = os.clock() + 120
+    local pick = Kaitun.elemPick(d)
+    if not pick then return false end
+    Kaitun.closeStoryResults()
+    local slot = tonumber(d.teamSlot) or 1
+    if type(d.erTeams) == "table" and d.erTeams[pick.boss] ~= nil and tonumber(d.erTeams[pick.boss]) ~= slot then
+        invoke("Elem", "slot", pick.boss, slot)
+        d.erTeams[pick.boss] = slot
+    end
+    if not Kaitun.swapToTeam(pick.team) then return false end
+    task.wait(0.5)
+    local reply = invoke("Elem", "start", pick.boss)
+    if type(reply) == "table" and reply.ok then
+        Kaitun.setBusy("Element Rush", 480)
+        st.modes.erBoss, st.modes.erPower = pick.boss, pick.power
+        local boss = type(ElemRush.Bosses) == "table" and ElemRush.Bosses[pick.boss]
+        Kaitun.note(string.format("Element Rush: fighting %s (%s power vs %s)%s",
+            tostring(boss and boss.name or pick.boss), fmtShort(pick.power), fmtShort(pick.need), pick.key and " with a key" or ""))
+        return true
+    end
+    Kaitun.restoreTeam()
+    if Kaitun.busyRefusal(reply) then return true end
+    st.modes.erPauseUntil = os.clock() + 600
+    Kaitun.note("Element Rush refused: " .. Kaitun.replyText(reply))
+    return false
+end
+
+-- World Boss ----------------------------------------------------------------------
+function Kaitun.tryWorldBoss()
+    if not Kaitun.want("KAITUN_AUTO_WORLD_BOSS") then return false end
+    local st = Kaitun.st
+    if os.clock() < (st.modes.wbNextAt or 0) then return false end
+    st.modes.wbNextAt = os.clock() + 30
+    local view = invoke("WorldBoss", "view")
+    if type(view) ~= "table" or not view.ok then return false end
+    if view.up ~= true or view.dead == true then
+        local wait = tonumber(view.nextIn) or 300
+        st.modes.wbNextAt = os.clock() + math.clamp(wait, 30, 1800)
+        st.modes.lastText = "World Boss: next one in " .. fmtClock(wait)
+        return false
+    end
+    local total, hit, leaves = tonumber(view.mine) or 0, tonumber(st.modes.wbHit) or 0, tonumber(view.leavesIn) or 3600
+    if hit > 0 and total > 0 then
+        local info = Kaitun.mod("WorldBoss")
+        local reach = total + hit * leaves / 12
+        local goal
+        for _, mark in ipairs(type(info) == "table" and type(info.BagAt) == "table" and info.BagAt or {}) do
+            if total < mark then goal = mark; break end
+        end
+        local last = type(view.top) == "table" and view.top[tonumber(info and info.TopPlaces) or 10]
+        local place = type(last) == "table" and tonumber(last.d) or 0
+        if info and type(info.BagAt) == "table" and (not goal or reach < goal) and reach < place then
+            st.modes.wbNextAt = os.clock() + math.clamp(leaves, 30, 1800)
+            st.modes.lastText = string.format("World Boss: %s damage, the next bag is out of reach", fmtShort(total))
+            return false
+        end
+    end
+    local reply = invoke("WorldBoss", "fight")
+    if type(reply) == "table" and reply.ok then
+        st.modes.wbRefused = nil
+        Kaitun.setBusy("World Boss", 480)
+        st.modes.wbFights = (st.modes.wbFights or 0) + 1
+        st.modes.lastText = "World Boss: fighting it now"
+        if st.modes.wbFights == 1 or st.modes.wbFights % 10 == 0 then
+            Kaitun.note("World Boss fight " .. st.modes.wbFights .. " (" .. fmtShort(total) .. " damage so far)")
+        end
+        return true
+    end
+    st.modes.wbRefused = (st.modes.wbRefused or 0) + 1
+    st.modes.wbNextAt = os.clock() + (st.modes.wbRefused <= 5 and 4 or 120)
+    st.modes.lastText = "World Boss: " .. Kaitun.replyText(reply)
+    return false
+end
+
+-- Guild Boss ----------------------------------------------------------------------
+function Kaitun.tryGuildBoss(d)
+    if not Kaitun.want("KAITUN_AUTO_GUILD_BOSS") then return false end
+    local st = Kaitun.st
+    if os.clock() < (st.modes.gbNextAt or 0) then return false end
+    st.modes.gbNextAt = os.clock() + 120
+    if (d.guild or "") == "" then
+        st.modes.gbText = "Guild Boss: join a guild first"
+        st.modes.gbNextAt = os.clock() + 600
+        return false
+    end
+    local view = invoke("Guild", "view")
+    local boss = type(view) == "table" and view.ok and type(view.guild) == "table" and view.guild.boss
+    if type(boss) ~= "table" then return false end
+    local tries, tier, tiers = tonumber(boss.tries) or 0, tonumber(boss.tier) or 1, tonumber(boss.tiers) or 1
+    if boss.claim == true then
+        local reply = invoke("Guild", "bossclaim")
+        if type(reply) == "table" and reply.ok then
+            local got = type(reply.msg) == "table" and reply.msg or {}
+            Kaitun.note(string.format("Guild boss loot: +%s gems, +%s ore", fmtShort(tonumber(got.gems) or 0), fmtShort(tonumber(got.ore) or 0)))
+            st.nextAt.guild = 0
+        end
+    end
+    local left = tonumber(boss.left) or 0
+    local resetText = string.format("new one in %dh %02dm", left // 3600, left % 3600 // 60)
+    if boss.dead == true then
+        st.modes.gbText = "Guild Boss: every tier beaten today, " .. resetText
+        st.modes.gbNextAt = os.clock() + 600
+        return false
+    end
+    if tries <= 0 then
+        st.modes.gbText = "Guild Boss: all fights used, " .. resetText
+        st.modes.gbNextAt = os.clock() + 600
+        return false
+    end
+    if tries <= tiers - tier and left > 7200 then
+        st.modes.gbText = string.format("Guild Boss: keeping %d fight%s for the next tier%s", tries, tries == 1 and "" or "s", tries == 1 and "" or "s")
+        st.modes.gbNextAt = os.clock() + 300
+        return false
+    end
+    Kaitun.closeStoryResults()
+    local pick = Kaitun.strongestTeam(d)
+    if #pick > 0 then
+        Kaitun.swapToTeam(pick)
+        task.wait(0.2)
+    end
+    local reply = invoke("Guild", "bossstart")
+    if type(reply) == "table" and reply.ok then
+        Kaitun.setBusy("Guild Boss", 480)
+        st.modes.gbText = "Guild Boss: fighting " .. tostring(boss.name or "it")
+        Kaitun.note("Fighting the guild boss (" .. tries .. " fight" .. (tries == 1 and "" or "s") .. " left)")
+        return true
+    end
+    Kaitun.restoreTeam()
+    if Kaitun.busyRefusal(reply) then
+        st.modes.gbNextAt = os.clock() + 10
+        return true
+    end
+    st.modes.gbText = "Guild Boss: " .. Kaitun.replyText(reply)
+    st.modes.gbNextAt = os.clock() + 300
+    return false
+end
+
+-- Story replay (3-star cleanup) ---------------------------------------------------
+function Kaitun.tryStoryReplay(d)
+    if not Kaitun.want("KAITUN_AUTO_STORY_REPLAY") then return false end
+    local st = Kaitun.st
+    local power = Kaitun.teamPowerNow(d)
+    local pickStage, pickDiff, pickRec
+    for diffIndex, diffDef in ipairs(Story.Diffs or {}) do
+        local stars = type(diffDef) == "table" and d[diffDef.key]
+        if type(stars) == "table" then
+            for stage, count in pairs(stars) do
+                stage, count = tonumber(stage), tonumber(count) or 0
+                if stage and count > 0 and count < 3 and os.clock() >= (st.modes.replayBlock[diffIndex .. ":" .. stage] or 0) then
+                    local okRec, rec = pcall(Story.RecPower, stage, diffIndex)
+                    rec = okRec and tonumber(rec) or math.huge
+                    if rec * 1.2 <= power and (not pickRec or rec < pickRec) then
+                        pickStage, pickDiff, pickRec = stage, diffIndex, rec
+                    end
+                end
+            end
+        end
+    end
+    if not pickStage then return false end
+    local reply = invoke("Story", "start", pickStage, pickDiff)
+    if type(reply) == "table" and reply.ok then
+        Kaitun.setBusy("Story Replay", 480)
+        st.modes.replay = { stage = pickStage, diff = pickDiff }
+        st.modes.lastText = "Replaying stage " .. pickStage .. " for 3 stars"
+        return true
+    end
+    if Kaitun.busyRefusal(reply) then return true end
+    st.modes.replayBlock[pickDiff .. ":" .. pickStage] = os.clock() + 1800
+    return false
+end
+
+-- Dungeon (solo run) --------------------------------------------------------------
+function Kaitun.dgMine(turn)
+    if type(turn) ~= "table" or turn.wait ~= true or turn.actor == nil then return false end
+    return turn.owner == nil or turn.owner == LocalPlayer.UserId
+end
+
+function Kaitun.dgUltReady(turn)
+    for _, bar in ipairs(type(turn.bars) == "table" and turn.bars or {}) do
+        if type(bar) == "table" and bar[1] == turn.actor and (tonumber(bar[3]) or 3) <= (tonumber(bar[2]) or 0) then
+            return true
+        end
+    end
+    return false
+end
+
+function Kaitun.dgSkillReady(turn)
+    for _, skill in ipairs(type(turn.skills) == "table" and turn.skills or {}) do
+        if type(skill) == "table" and (skill[1] == LocalPlayer.UserId or skill[1] == 0) and (tonumber(skill[4]) or 0) <= 0 then
+            return true
+        end
+    end
+    return false
+end
+
+function Kaitun.dgDodgeForUs(turn)
+    local def = type(turn) == "table" and turn.def
+    if type(def) ~= "table" or type(def.who) ~= "table" then return false end
+    return table.find(def.who, LocalPlayer.UserId) ~= nil or table.find(def.who, 0) ~= nil
+end
+
+function Kaitun.dgBestFighter(options)
+    local best, bestRank = 1, -1
+    for index, key in ipairs(type(options) == "table" and options or {}) do
+        local hero = type(key) == "table" and (key.key or key.id) or key
+        local def = Defs.Chars and Defs.Chars[hero]
+        local rank = def and tonumber(def.rarity) or 0
+        if rank > bestRank then best, bestRank = index, rank end
+    end
+    return best
+end
+
+function Kaitun.dgBestWeapon(weapons)
+    local Dungeon = Kaitun.mod("Dungeon")
+    local best, bestHit = 1, -1
+    for index, id in ipairs(type(weapons) == "table" and weapons or {}) do
+        local hit = 0
+        if Dungeon and type(Dungeon.Skill) == "function" then
+            local ok, skill = pcall(Dungeon.Skill, type(id) == "table" and (id.id or id.key) or id)
+            hit = ok and type(skill) == "table" and type(skill.hit) == "table" and tonumber(skill.hit[1]) or 0
+        end
+        if hit > bestHit then best, bestHit = index, hit end
+    end
+    return best
+end
+
+function Kaitun.dgBestBoon(options)
+    local best, bestRank = 1, -1
+    for index, opt in ipairs(type(options) == "table" and options or {}) do
+        local id = type(opt) == "table" and (opt.id or opt.key) or opt
+        local rank = Kaitun.DG_BOON[id] or 10
+        if rank > bestRank then best, bestRank = index, rank end
+    end
+    return best
+end
+
+function Kaitun.dgAdvance(party)
+    local dg = Kaitun.st.dg
+    if type(party) ~= "table" or party.picked == true then return nil end
+    if party.stage == "lobby" then
+        local you = party.you or LocalPlayer.UserId
+        if party.leader == nil or party.leader == you then
+            dg.text = "Dungeon: starting the run"
+            return invoke("Dungeon", "begin")
+        end
+        dg.text = "Dungeon: waiting for the party leader"
+        return nil
+    end
+    if party.stage == "draft" then
+        local pick = Kaitun.dgBestFighter(party.options)
+        dg.text = "Dungeon: picking fighter " .. tostring(pick)
+        return invoke("Dungeon", "pick", pick)
+    end
+    if party.stage == "weapon" then
+        local pick = Kaitun.dgBestWeapon(party.weapons)
+        dg.text = "Dungeon: picking weapon " .. tostring(pick)
+        return invoke("Dungeon", "weapon", pick)
+    end
+    return nil
+end
+
+function Kaitun.dgOnTurn(turn)
+    if not Kaitun.want("KAITUN_AUTO_DUNGEON") or type(turn) ~= "table" then return end
+    local action, aim
+    if Kaitun.dgDodgeForUs(turn) then
+        action = "dodge"
+        aim = tonumber(turn.def.zone) or 0.6
+    elseif Kaitun.dgMine(turn) then
+        if Kaitun.dgUltReady(turn) then
+            action = "ult"
+        elseif Kaitun.dgSkillReady(turn) then
+            action = "skill"
+        else
+            action = "attack"
+        end
+        aim = tonumber(turn.zone) or 0.6
+    else
+        return
+    end
+    local dg = Kaitun.st.dg
+    local key = table.concat({ tostring(turn.floor), tostring(turn.round), tostring(turn.actor), action, tostring(turn.def and turn.def.k) }, ":")
+    if key == dg.sent then return end
+    dg.sent = key
+    if not Kaitun.st.busy then
+        Kaitun.setBusy("Dungeon", 480)
+    end
+    dg.since = os.clock()
+    invoke("Dungeon", "act", { a = action, aim = aim })
+    dg.text = string.format("Dungeon: floor %s, %s", tostring(turn.floor or "?"), action)
+end
+
+function Kaitun.dgOnChoice(choice)
+    if not Kaitun.want("KAITUN_AUTO_DUNGEON") or type(choice) ~= "table" or type(choice.options) ~= "table" then return end
+    local dg = Kaitun.st.dg
+    local key = "choice:" .. tostring(choice.floor)
+    if key == dg.sent then return end
+    dg.sent = key
+    dg.since = os.clock()
+    local pick = Kaitun.dgBestBoon(choice.options)
+    local opt = choice.options[pick]
+    local id = type(opt) == "table" and (opt.id or opt.name) or opt
+    invoke("Dungeon", "boon", pick)
+    dg.text = string.format("Dungeon: floor %s reward, took %s", tostring(choice.floor or "?"), tostring(id))
+    if id == "chest" then dg.chests = (dg.chests or 0) + 1 end
+    Kaitun.note(dg.text)
+end
+
+function Kaitun.dgOnEnd(payload)
+    if type(payload) ~= "table" then return end
+    local st = Kaitun.st
+    local dg = st.dg
+    local wasBusy = st.busy == "Dungeon"
+    if wasBusy then
+        st.busy = nil
+        st.busySince = 0
+    end
+    st.own["Dungeon"] = nil
+    st.lastEndAt = os.clock()
+    st.modes.nextModeAt = os.clock() + 3
+    if state.battleMode == "other" then
+        state.battleMode = "infinite"
+        state.battleActive = false
+    end
+    dg.sent = ""
+    if Kaitun.want("KAITUN_AUTO_DUNGEON") then
+        task.spawn(invoke, "Dungeon", "leave")
+    end
+    local won = payload.result == "win"
+    if won then dg.runs = (dg.runs or 0) + 1 end
+    dg.floors = math.max(dg.floors or 0, tonumber(payload.floor) or tonumber(payload.floors) or 0)
+    dg.text = won and ("Dungeon cleared, " .. tostring(payload.floors or "?") .. " floors") or ("Dungeon ended on floor " .. tostring(payload.floor or "?"))
+    Kaitun.note(dg.text)
+end
+
+function Kaitun.stepDungeon()
+    if not Kaitun.want("KAITUN_AUTO_DUNGEON") then return end
+    local st = Kaitun.st
+    local dg = st.dg
+    if os.clock() < (dg.nextAt or 0) then return end
+    dg.nextAt = os.clock() + 8
+    if st.busy and st.busy ~= "Dungeon" then return end
+    if st.busy ~= "Dungeon" and os.clock() - (st.lastEndAt or -100) < 8 then return end
+    local DungeonUI = Kaitun.mod("DungeonUI", true)
+    if DungeonUI and type(DungeonUI.InFight) == "function" then
+        local ok, value = pcall(DungeonUI.InFight)
+        if ok and value == true then
+            if not st.busy then Kaitun.setBusy("Dungeon", 480) end
+            dg.since = dg.since or os.clock()
+            if dg.text == "" then dg.text = "Dungeon: fighting" end
+            return
+        end
+    end
+    if st.busy == "Dungeon" then
+        if os.clock() - (dg.since or os.clock()) > 180 then
+            task.spawn(invoke, "Dungeon", "leave")
+            Kaitun.finishRun("Dungeon: the last run never reported back")
+            dg.sent = ""
+            dg.nextAt = os.clock() + 20
+            return
+        end
+        local open = invoke("Dungeon", "open")
+        if type(open) == "table" and type(open.party) == "table" then
+            Kaitun.dgAdvance(open.party)
+        end
+        return
+    end
+    local reply = invoke("Dungeon", "solo")
+    if type(reply) ~= "table" or reply.ok == false then
+        local msg = string.lower(Kaitun.replyText(reply))
+        if string.find(msg, "closed", 1, true) or string.find(msg, "not open", 1, true) or string.find(msg, "soon", 1, true) then
+            dg.text = "Dungeon: not open yet"
+            dg.nextAt = os.clock() + 120
+        else
+            dg.text = "Dungeon: " .. Kaitun.replyText(reply)
+            dg.nextAt = os.clock() + 30
+        end
+        return
+    end
+    if type(reply.party) ~= "table" then
+        dg.text = "Dungeon: " .. Kaitun.replyText(reply)
+        dg.nextAt = os.clock() + 30
+        return
+    end
+    Kaitun.setBusy("Dungeon", 480)
+    dg.since = os.clock()
+    local party = reply.party
+    for _ = 1, 8 do
+        if not running or type(party) ~= "table" then break end
+        local before, wasPicked = party.stage, party.picked
+        local nextReply = Kaitun.dgAdvance(party)
+        if type(nextReply) ~= "table" then break end
+        party = nextReply.party or party
+        if nextReply.ok == false or (party.stage == before and party.picked == wasPicked) then break end
+        task.wait(0.3)
+    end
+end
+
+-- Battle event handling -----------------------------------------------------------
+function Kaitun.onBattle(name, payload)
+    if type(payload) ~= "table" then return end
+    local st = Kaitun.st
+    if name == "rushwin" then
+        local d = Kaitun.data()
+        local opts = d and d.opts
+        if Kaitun.want("KAITUN_AUTO_RUSH") and (st.own["Boss Rush"] == true or not (type(opts) == "table" and opts.rushAuto == false)) then
+            st.modes.rushWins = (st.modes.rushWins or 0) + 1
+            local leaveAfter = math.floor(tonumber(cfg.KAITUN_RUSH_LEAVE_AFTER) or 0)
+            if leaveAfter > 0 and st.modes.rushWins >= leaveAfter then
+                local wins = st.modes.rushWins
+                task.spawn(function()
+                    invoke("Rush", "leave")
+                    task.wait(0.5)
+                    if st.busy == "Boss Rush" then
+                        Kaitun.finishRun(string.format("Boss Rush: left after %d boss(es)", wins))
+                    end
+                end)
+            else
+                task.spawn(function()
+                    for _ = 1, 8 do
+                        local reply = invoke("Rush", "continue")
+                        if type(reply) == "table" and reply.ok then return end
+                        task.wait(0.4)
+                    end
+                end)
+            end
+        end
+    elseif name == "rushend" then
+        local wasOwn = st.own["Boss Rush"] == true or st.busy == "Boss Rush"
+        local text = string.format("Boss Rush over: beat %s/%s bosses (+%s gems)",
+            tostring(payload.reached or 0), tostring(payload.of or 10), tostring(payload.gems or 0))
+        st.modes.rushPauseUntil = os.clock() + 3600
+        st.modes.nextModeAt = os.clock() + 3
+        Kaitun.finishRun(text)
+        Kaitun.event("Boss Rush over", text, 0xf59e0b)
+        if wasOwn then task.spawn(invoke, "Rush", "leave") end
+    elseif name == "erushend" then
+        local wasOwn = st.own["Element Rush"] == true or st.busy == "Element Rush"
+        if not wasOwn then
+            pcall(Kaitun.restoreTeam)
+            return
+        end
+        local bossKey = tostring(payload.key or st.modes.erBoss or "")
+        local ElemRush = Kaitun.mod("ElemRush")
+        local boss = ElemRush and type(ElemRush.Bosses) == "table" and ElemRush.Bosses[bossKey]
+        local bossName = boss and boss.name or "the boss"
+        local lostPower = st.modes.erPower or 0
+        local text
+        if payload.result == "win" then
+            st.modes.erWins = (st.modes.erWins or 0) + 1
+            st.modes.erLost[bossKey] = nil
+            text = "Element Rush: beat " .. bossName .. (type(payload.item) == "table" and ", got gear!" or "")
+            st.modes.erPauseUntil = os.clock() + 5
+        else
+            st.modes.erLost[bossKey] = { power = lostPower, at = os.clock() }
+            st.modes.erPauseUntil = os.clock() + 60
+            local left = math.clamp((tonumber(payload.hp) or 0) / math.max(1, tonumber(payload.maxHp) or 1), 0, 1)
+            text = string.format("Element Rush: lost to %s (%d%% HP left), retrying at %s power",
+                bossName, math.max(1, math.ceil(left * 100)), fmtShort(lostPower * 1.05))
+        end
+        st.busy = nil
+        st.busySince = 0
+        st.own["Element Rush"] = nil
+        st.modes.erBoss, st.modes.erPower = nil, nil
+        st.lastEndAt = os.clock()
+        st.modes.nextModeAt = os.clock() + 4
+        st.modes.lastText = text
+        task.spawn(function()
+            invoke("Elem", "leave")
+            task.wait(1)
+            pcall(Kaitun.restoreTeam)
+            if state.battleMode == "other" then
+                state.battleMode = "infinite"
+                state.battleActive = false
+            end
+        end)
+        Kaitun.note(text)
+        Kaitun.event("Element Rush", text, payload.result == "win" and 0x22c55e or 0xef4444)
+    elseif name == "gbossend" and payload.world == true then
+        st.modes.wbHit = tonumber(payload.damage) or 0
+        Kaitun.finishRun(nil)
+        st.modes.wbNextAt = os.clock() + 1
+        st.modes.nextModeAt = os.clock() + 1
+        st.modes.lastText = string.format("World Boss: %s damage so far", fmtShort(tonumber(payload.total) or 0))
+    elseif name == "gbossend" and payload.world ~= true and payload.dummy ~= true then
+        local wasOurs = st.own["Guild Boss"] == true or st.busy == "Guild Boss"
+        local text = string.format("Guild Boss: %s damage, %s HP left%s",
+            fmtShort(tonumber(payload.damage) or 0), fmtShort(tonumber(payload.left) or 0), payload.fell and " (it fell!)" or "")
+        st.modes.gbText = text
+        st.modes.gbNextAt = os.clock() + 8
+        Kaitun.finishRun(text)
+        st.modes.nextModeAt = os.clock() + 5
+        if wasOurs then
+            Kaitun.event("Guild Boss", text, payload.fell and 0x22c55e or 0xef4444)
+            task.spawn(function()
+                task.wait(3)
+                invoke("Guild", "bossquit")
+            end)
+        end
+    elseif name == "storyend" then
+        local replay = st.modes.replay
+        if st.busy ~= "Story Replay" or type(replay) ~= "table" then return end
+        local stage = tonumber(replay.stage) or tonumber(payload.stage) or 0
+        local diffIdx = nil
+        if tonumber(payload.diff) then
+            diffIdx = tonumber(payload.diff)
+        elseif Story.DiffId then
+            local ok, v = pcall(Story.DiffId, payload.diff)
+            diffIdx = ok and tonumber(v) or nil
+        end
+        if diffIdx == nil or diffIdx == replay.diff then
+            local key = tostring(replay.diff) .. ":" .. tostring(stage)
+            st.modes.replay = nil
+            local text
+            if payload.win == true then
+                local stars = tonumber(payload.stars) or 0
+                if stars < 3 then
+                    st.modes.replayBlock[key] = os.clock() + 600
+                    text = string.format("Replayed stage %d: %d stars (+%s gems), trying again in 10 min", stage, stars, tostring(payload.gems or 0))
+                else
+                    st.modes.replayBlock[key] = os.clock() + 3600
+                    text = string.format("Replayed stage %d: 3 stars!", stage)
+                end
+            else
+                st.modes.replayBlock[key] = os.clock() + 1800
+                text = string.format("Star replay of stage %d lost, skipping it for 30 min", stage)
+            end
+            st.modes.lastText = text
+            Kaitun.finishRun(text)
+            st.modes.nextModeAt = os.clock() + 2
+            Kaitun.event("Story replay", text, payload.win and 0x22c55e or 0xef4444)
+        end
+    elseif name == "dgturn" then
+        pcall(Kaitun.dgOnTurn, payload)
+    elseif name == "dgchoice" then
+        pcall(Kaitun.dgOnChoice, payload)
+    elseif name == "dgend" then
+        pcall(Kaitun.dgOnEnd, payload)
+    end
+end
+
+function Kaitun.stepModes()
+    local st = Kaitun.st
+    local now = os.clock()
+    if st.busy then
+        if now - (st.busySince or now) > (st.busyLimit or 480) then
+            local was = st.busy
+            if was == "Dungeon" then
+                st.dg.sent = ""
+                st.dg.nextAt = os.clock() + 20
+                task.spawn(invoke, "Dungeon", "leave")
+            elseif was == "Boss Rush" then
+                task.spawn(invoke, "Rush", "leave")
+            elseif was == "Element Rush" then
+                st.modes.erBoss, st.modes.erPower = nil, nil
+                task.spawn(invoke, "Elem", "leave")
+            elseif was == "Guild Boss" then
+                task.spawn(function()
+                    task.wait(1)
+                    invoke("Guild", "bossquit")
+                end)
+            end
+            st.own[was] = nil
+            Kaitun.finishRun("Kaitun: " .. tostring(was) .. " timed out")
+        end
+        return
+    end
+    if st.teamHold then
+        if now - (st.holdAt or 0) > 45 then pcall(Kaitun.restoreTeam) end
+        return
+    end
+    if not Kaitun.modesActive() then return end
+    if now < (st.modes.nextModeAt or 0) then return end
+    if state.battleActive == true then return end
+    local d = Kaitun.data()
+    if not d or type(d.team) ~= "table" or #d.team == 0 then return end
+    st.modes.nextModeAt = now + 5
+    if Kaitun.tryRush(d) then return end
+    if Kaitun.tryElemRush(d) then return end
+    if Kaitun.tryWorldBoss() then return end
+    if Kaitun.tryGuildBoss(d) then return end
+    if Kaitun.want("KAITUN_AUTO_DUNGEON") then
+        Kaitun.stepDungeon()
+        if st.busy then return end
+    end
+    if Kaitun.tryStoryReplay(d) then return end
+end
+
+-- Performance / visuals ------------------------------------------------------------
+function Kaitun.applyFps()
+    local perf = Kaitun.st.perf
+    local cap = math.floor(tonumber(cfg.KAITUN_FPS_CAP) or 0)
+    local want = cap > 0 and math.clamp(cap, 10, 1000) or 0
+    if perf.fpsApplied == want then return end
+    if want == 0 and (perf.fpsApplied == nil or perf.fpsApplied == 0) then
+        perf.fpsApplied = 0
+        return
+    end
+    local fn
+    pcall(function() fn = setfpscap end)
+    if type(fn) ~= "function" then
+        pcall(function() fn = getgenv().setfpscap end)
+    end
+    if type(fn) ~= "function" then return end
+    if want > 0 then
+        local ok = pcall(fn, want)
+        if ok then perf.fpsApplied = want end
+    else
+        pcall(fn, 240)
+        perf.fpsApplied = 0
+    end
+end
+
+function Kaitun.restoreFps()
+    local perf = Kaitun.st.perf
+    if not perf.fpsApplied or perf.fpsApplied == 0 then return end
+    local fn
+    pcall(function() fn = setfpscap end)
+    if type(fn) ~= "function" then pcall(function() fn = getgenv().setfpscap end) end
+    if type(fn) == "function" then pcall(fn, 240) end
+    perf.fpsApplied = 0
+end
+
+function Kaitun.setLowGraphics(on)
+    local perf = Kaitun.st.perf
+    if on and not perf.low then
+        local saved = {}
+        pcall(function()
+            saved.quality = settings().Rendering.QualityLevel
+            settings().Rendering.QualityLevel = Enum.QualityLevel.Level01
+        end)
+        pcall(function()
+            local lighting = game:GetService("Lighting")
+            saved.shadows = lighting.GlobalShadows
+            lighting.GlobalShadows = false
+        end)
+        pcall(function()
+            local terrain = workspace.Terrain
+            saved.water = { terrain.WaterWaveSize, terrain.WaterWaveSpeed, terrain.WaterReflectance }
+            terrain.WaterWaveSize = 0
+            terrain.WaterWaveSpeed = 0
+            terrain.WaterReflectance = 0
+        end)
+        perf.low = saved
+    elseif not on and perf.low then
+        local saved = perf.low
+        perf.low = nil
+        pcall(function()
+            if saved.quality ~= nil then settings().Rendering.QualityLevel = saved.quality end
+        end)
+        pcall(function()
+            if saved.shadows ~= nil then game:GetService("Lighting").GlobalShadows = saved.shadows end
+        end)
+        pcall(function()
+            if type(saved.water) == "table" then
+                local terrain = workspace.Terrain
+                terrain.WaterWaveSize = saved.water[1]
+                terrain.WaterWaveSpeed = saved.water[2]
+                terrain.WaterReflectance = saved.water[3]
+            end
+        end)
+    end
+end
+
+function Kaitun.setWhite(on)
+    local perf = Kaitun.st.perf
+    if on and not perf.white then
+        local pg = LocalPlayer:FindFirstChild("PlayerGui")
+        if not pg then return end
+        local ok, sg = pcall(function()
+            local s = Instance.new("ScreenGui")
+            s.Name = "ZonKaitunWhite"
+            s.ResetOnSpawn = false
+            s.IgnoreGuiInset = true
+            s.DisplayOrder = 940
+            local frame = Instance.new("Frame")
+            frame.Size = UDim2.new(1, 0, 1, 0)
+            frame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+            frame.BorderSizePixel = 0
+            frame.Parent = s
+            s.Parent = pg
+            return s
+        end)
+        if ok and sg then
+            perf.white = sg
+            pcall(function() workspace:Set3dRenderingEnabled(false) end)
+        end
+    elseif not on and perf.white then
+        local sg = perf.white
+        perf.white = nil
+        pcall(function() sg:Destroy() end)
+        pcall(function() workspace:Set3dRenderingEnabled(true) end)
+    end
+end
+
+function Kaitun.queueAutoExecute()
+    local q
+    pcall(function() q = queue_on_teleport end)
+    if type(q) ~= "function" then pcall(function() q = queueonteleport end) end
+    if type(q) ~= "function" then pcall(function() q = getgenv().queue_on_teleport end) end
+    if type(q) ~= "function" then return end
+    pcall(q, 'loadstring(game:HttpGet("https://raw.githubusercontent.com/Zonteru/zon-kaitun/main/zon_kaitun.lua"))()')
+end
+
+function Kaitun.stepPerf()
+    local st = Kaitun.st
+    if os.clock() < (st.nextAt.perf or 0) then return end
+    st.nextAt.perf = os.clock() + 2
+    pcall(Kaitun.applyFps)
+    pcall(Kaitun.setLowGraphics, cfg.KAITUN_LOW_GRAPHICS == true)
+    pcall(Kaitun.setWhite, cfg.KAITUN_WHITE_SCREEN == true)
+    if cfg.KAITUN_AUTO_EXECUTE == true and os.clock() >= (st.nextAt.autoExec or 0) then
+        st.nextAt.autoExec = os.clock() + 30
+        pcall(Kaitun.queueAutoExecute)
+    end
+end
+
+-- Webhook stats -------------------------------------------------------------------
+function Kaitun.stepWebhook()
+    if cfg.KAITUN_WEBHOOK_STATS ~= true then return end
+    if not Kaitun.webhookValid(cfg.KAITUN_WEBHOOK_URL) then return end
+    local st = Kaitun.st
+    local minutes = math.clamp(tonumber(cfg.KAITUN_WEBHOOK_MINUTES) or 15, 1, 1440)
+    local now = os.clock()
+    if not st.lastStatsAt then st.lastStatsAt = now end
+    if now - st.lastStatsAt < minutes * 60 then return end
+    local d = Kaitun.data()
+    if not d then return end
+    st.lastStatsAt = now
+    local fields = {
+        { name = "Gems", value = tostring(math.floor(tonumber(d.gems) or 0)), inline = true },
+        { name = "Level", value = tostring(math.floor(tonumber(d.level) or 1)), inline = true },
+        { name = "Team Power", value = fmtShort(Kaitun.teamPowerNow(d)), inline = true },
+        { name = "Best Wave", value = tostring(math.floor(tonumber(d.best) or 0)), inline = true },
+        { name = "Wins", value = tostring(state.wins or 0), inline = true },
+        { name = "Losses", value = tostring(state.losses or 0), inline = true },
+    }
+    local desc = st.busy and ("Running: " .. tostring(st.busy)) or (st.modes.lastText ~= "" and st.modes.lastText or "Idle")
+    Kaitun.webhookSend("Progress report", desc, 0x7c5cff, fields, true)
+end
+
+-- Rejoin / hide / input -----------------------------------------------------------
+function Kaitun.setupRejoin()
+    local st = Kaitun.st
+    if st.rejoinConn then return end
+    pcall(function()
+        local GuiService = game:GetService("GuiService")
+        st.rejoinConn = GuiService.ErrorMessageChanged:Connect(function(message)
+            if cfg.KAITUN_AUTO_REJOIN ~= true then return end
+            if st.rejoinPending then return end
+            if type(message) ~= "string" or message == "" then return end
+            st.rejoinPending = true
+            task.delay(2, function()
+                if not running or cfg.KAITUN_AUTO_REJOIN ~= true then
+                    st.rejoinPending = false
+                    return
+                end
+                pcall(function()
+                    game:GetService("TeleportService"):TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer)
+                end)
+                task.delay(15, function() st.rejoinPending = false end)
+            end)
+        end)
+    end)
+end
+
+function Kaitun.setHidden(hide)
+    local st = Kaitun.st
+    hide = hide == true
+    st.hidden = hide
+    cfg.KAITUN_HIDE_UI = hide
+    if st.mainGui then pcall(function() st.mainGui.Enabled = not hide end) end
+    pcall(function()
+        local pg = LocalPlayer:FindFirstChild("PlayerGui")
+        local ng = pg and pg:FindFirstChild("NareeDiwaUI")
+        if ng then ng.Enabled = not hide end
+    end)
+    pcall(saveConfig)
+    pcall(Kaitun.refreshUI)
+end
+
+function Kaitun.setupInput()
+    local st = Kaitun.st
+    if st.hideConn then return end
+    pcall(function()
+        local UIS = game:GetService("UserInputService")
+        st.hideConn = UIS.InputBegan:Connect(function(input, processed)
+            if processed then return end
+            if input.KeyCode == Enum.KeyCode.RightShift then
+                pcall(Kaitun.setHidden, not Kaitun.st.hidden)
+            end
+        end)
+    end)
+end
+
+function Kaitun.stop()
+    local st = Kaitun.st
+    pcall(Kaitun.restoreTeam)
+    st.teamHold = false
+    st.savedTeam = nil
+    st.busy = nil
+    st.busySince = 0
+    table.clear(st.own)
+    for _, conn in ipairs(Kaitun.conns) do
+        pcall(function() conn:Disconnect() end)
+    end
+    table.clear(Kaitun.conns)
+    if st.rejoinConn then
+        pcall(function() st.rejoinConn:Disconnect() end)
+        st.rejoinConn = nil
+    end
+    if st.hideConn then
+        pcall(function() st.hideConn:Disconnect() end)
+        st.hideConn = nil
+    end
+    pcall(Kaitun.setLowGraphics, false)
+    pcall(Kaitun.setWhite, false)
+    pcall(Kaitun.restoreFps)
+    if st.mainGui then
+        pcall(function() st.mainGui:Destroy() end)
+        st.mainGui = nil
+    end
+    st.statusLabel = nil
+    st.uiRows = {}
+end
+
+-- UI ------------------------------------------------------------------------------
+function Kaitun.refreshUI()
+    local st = Kaitun.st
+    for _, row in ipairs(st.uiRows or {}) do
+        if row.kind == "toggle" then
+            local on = cfg[row.key] == true
+            row.btn.Text = on and "ON" or "OFF"
+            row.btn.BackgroundColor3 = on and Color3.fromRGB(34, 150, 86) or Color3.fromRGB(70, 74, 92)
+        elseif row.kind == "value" then
+            local focused = false
+            pcall(function() focused = row.box:IsFocused() end)
+            if not focused then row.box.Text = tostring(cfg[row.key] or "") end
+        elseif row.kind == "cycle" then
+            row.btn.Text = tostring(cfg[row.key] or "")
+        end
+    end
+end
+
+function Kaitun.refreshStatus()
+    local st = Kaitun.st
+    if not st.statusLabel then return end
+    local lines = {}
+    lines[#lines + 1] = (st.busy and ("RUN " .. tostring(st.busy)) or "Idle") .. (cfg.KAITUN_MODE == true and " · master ON" or " · master OFF")
+    local function add(t)
+        if type(t) == "string" and t ~= "" and #lines < 5 then lines[#lines + 1] = t end
+    end
+    add(st.modes.lastText)
+    add(st.modes.erText)
+    add(st.modes.gbText)
+    if st.dg and st.dg.text ~= "" then add(st.dg.text) end
+    add(st.waveResetText)
+    add(st.bondText)
+    st.statusLabel.Text = table.concat(lines, "\n")
+end
+
+function Kaitun.buildUI(nareeGui)
+    local st = Kaitun.st
+    local pg = LocalPlayer:FindFirstChild("PlayerGui")
+    if not pg then return end
+    local colors = {
+        bg = Color3.fromRGB(16, 18, 26),
+        title = Color3.fromRGB(30, 24, 54),
+        row = Color3.fromRGB(27, 30, 42),
+        text = Color3.fromRGB(235, 238, 245),
+        accent = Color3.fromRGB(124, 92, 255),
+        field = Color3.fromRGB(18, 20, 30),
+        status = Color3.fromRGB(12, 14, 20),
+    }
+    local function parseNum(text)
+        text = string.lower(string.gsub(tostring(text or ""), ",", ""))
+        local num, suffix = string.match(text, "^%s*(%-?%d+%.?%d*)%s*([km]?)%s*$")
+        if not num then return nil end
+        local v = tonumber(num)
+        if suffix == "k" then v = v * 1000 elseif suffix == "m" then v = v * 1000000 end
+        return v
+    end
+    local sg = Instance.new("ScreenGui")
+    sg.Name = "ZonKaitunPanel"
+    sg.ResetOnSpawn = false
+    sg.IgnoreGuiInset = false
+    sg.DisplayOrder = 951
+    sg.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    sg.Parent = pg
+    st.mainGui = sg
+    st.uiRows = {}
+    local order = 0
+    local kaBtn = Instance.new("TextButton")
+    kaBtn.Name = "KaitunToggle"
+    kaBtn.Size = UDim2.new(0, 104, 0, 34)
+    kaBtn.Position = UDim2.new(1, -8, 0.5, -17)
+    kaBtn.AnchorPoint = Vector2.new(1, 0.5)
+    kaBtn.BackgroundColor3 = colors.accent
+    kaBtn.TextColor3 = colors.text
+    kaBtn.Font = Enum.Font.GothamBold
+    kaBtn.TextSize = 13
+    kaBtn.Text = "KAITUN"
+    kaBtn.AutoButtonColor = true
+    kaBtn.Parent = sg
+    pcall(function()
+        local c = Instance.new("UICorner")
+        c.CornerRadius = UDim.new(0, 8)
+        c.Parent = kaBtn
+    end)
+    local panel = Instance.new("Frame")
+    panel.Name = "Panel"
+    panel.Size = UDim2.new(0, 360, 0.92, 0)
+    panel.Position = UDim2.new(1, -8, 0.5, 0)
+    panel.AnchorPoint = Vector2.new(1, 0.5)
+    panel.BackgroundColor3 = colors.bg
+    panel.BorderSizePixel = 0
+    panel.Visible = false
+    panel.Parent = sg
+    pcall(function()
+        local c = Instance.new("UICorner")
+        c.CornerRadius = UDim.new(0, 10)
+        c.Parent = panel
+    end)
+    local title = Instance.new("Frame")
+    title.Size = UDim2.new(1, 0, 0, 36)
+    title.BackgroundColor3 = colors.title
+    title.BorderSizePixel = 0
+    title.Parent = panel
+    pcall(function()
+        local c = Instance.new("UICorner")
+        c.CornerRadius = UDim.new(0, 10)
+        c.Parent = title
+    end)
+    local titleLbl = Instance.new("TextLabel")
+    titleLbl.Size = UDim2.new(1, -40, 1, 0)
+    titleLbl.Position = UDim2.new(0, 12, 0, 0)
+    titleLbl.BackgroundTransparency = 1
+    titleLbl.TextColor3 = colors.text
+    titleLbl.Font = Enum.Font.GothamBold
+    titleLbl.TextSize = 14
+    titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+    titleLbl.Text = "ZON KAITUN"
+    titleLbl.Parent = title
+    local closeBtn = Instance.new("TextButton")
+    closeBtn.Size = UDim2.new(0, 30, 0, 28)
+    closeBtn.Position = UDim2.new(1, -34, 0, 4)
+    closeBtn.BackgroundTransparency = 1
+    closeBtn.TextColor3 = colors.text
+    closeBtn.Font = Enum.Font.GothamBold
+    closeBtn.TextSize = 16
+    closeBtn.Text = "X"
+    closeBtn.Parent = title
+    local scroll = Instance.new("ScrollingFrame")
+    scroll.Size = UDim2.new(1, -16, 1, -118)
+    scroll.Position = UDim2.new(0, 8, 0, 42)
+    scroll.BackgroundTransparency = 1
+    scroll.BorderSizePixel = 0
+    scroll.ScrollBarThickness = 4
+    scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+    scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    scroll.Parent = panel
+    local list = Instance.new("UIListLayout")
+    list.Padding = UDim.new(0, 4)
+    list.SortOrder = Enum.SortOrder.LayoutOrder
+    list.Parent = scroll
+    local status = Instance.new("TextLabel")
+    status.Name = "Status"
+    status.Size = UDim2.new(1, -16, 0, 66)
+    status.Position = UDim2.new(0, 8, 1, -72)
+    status.BackgroundColor3 = colors.status
+    status.BorderSizePixel = 0
+    status.TextColor3 = Color3.fromRGB(200, 205, 224)
+    status.Font = Enum.Font.GothamMedium
+    status.TextSize = 11
+    status.TextWrapped = true
+    status.TextXAlignment = Enum.TextXAlignment.Left
+    status.TextYAlignment = Enum.TextYAlignment.Top
+    status.Text = "Idle"
+    status.Parent = panel
+    pcall(function()
+        local c = Instance.new("UICorner")
+        c.CornerRadius = UDim.new(0, 6)
+        c.Parent = status
+    end)
+    st.statusLabel = status
+    kaBtn.MouseButton1Click:Connect(function()
+        panel.Visible = not panel.Visible
+        if panel.Visible then pcall(Kaitun.refreshStatus) end
+    end)
+    closeBtn.MouseButton1Click:Connect(function()
+        panel.Visible = false
+    end)
+    local function newRow(height)
+        order = order + 1
+        local row = Instance.new("Frame")
+        row.Size = UDim2.new(1, -4, 0, height or 28)
+        row.BackgroundColor3 = colors.row
+        row.BorderSizePixel = 0
+        row.LayoutOrder = order
+        row.Parent = scroll
+        pcall(function()
+            local c = Instance.new("UICorner")
+            c.CornerRadius = UDim.new(0, 6)
+            c.Parent = row
+        end)
+        return row
+    end
+    local function newLabel(parent, text, widthScale)
+        local lbl = Instance.new("TextLabel")
+        lbl.Size = UDim2.new(widthScale or 0.66, -8, 1, 0)
+        lbl.Position = UDim2.new(0, 8, 0, 0)
+        lbl.BackgroundTransparency = 1
+        lbl.TextColor3 = colors.text
+        lbl.Font = Enum.Font.Gotham
+        lbl.TextSize = 12
+        lbl.TextXAlignment = Enum.TextXAlignment.Left
+        lbl.TextTruncate = Enum.TextTruncate.AtEnd
+        lbl.Text = text
+        lbl.Parent = parent
+        return lbl
+    end
+    local function addSection(text)
+        order = order + 1
+        local lbl = Instance.new("TextLabel")
+        lbl.Size = UDim2.new(1, -4, 0, 20)
+        lbl.BackgroundTransparency = 1
+        lbl.LayoutOrder = order
+        lbl.TextColor3 = colors.accent
+        lbl.Font = Enum.Font.GothamBold
+        lbl.TextSize = 11
+        lbl.TextXAlignment = Enum.TextXAlignment.Left
+        lbl.Text = string.upper(text)
+        lbl.Parent = scroll
+    end
+    local function addToggle(key, labelText)
+        local row = newRow(28)
+        newLabel(row, labelText)
+        local btn = Instance.new("TextButton")
+        btn.Size = UDim2.new(0.3, -4, 1, -4)
+        btn.Position = UDim2.new(0.7, 0, 0, 2)
+        btn.BorderSizePixel = 0
+        btn.TextColor3 = colors.text
+        btn.Font = Enum.Font.GothamBold
+        btn.TextSize = 12
+        btn.Text = "OFF"
+        btn.Parent = row
+        pcall(function()
+            local c = Instance.new("UICorner")
+            c.CornerRadius = UDim.new(0, 6)
+            c.Parent = btn
+        end)
+        btn.MouseButton1Click:Connect(function()
+            cfg[key] = not (cfg[key] == true)
+            pcall(saveConfig)
+            if key == "KAITUN_HIDE_UI" then
+                pcall(Kaitun.setHidden, cfg[key] == true)
+            elseif key == "KAITUN_AUTO_REJOIN" and cfg[key] == true then
+                pcall(Kaitun.setupRejoin)
+            end
+            pcall(Kaitun.refreshUI)
+        end)
+        st.uiRows[#st.uiRows + 1] = { kind = "toggle", key = key, btn = btn }
+    end
+    local function addValue(key, labelText, opts)
+        opts = opts or {}
+        local row = newRow(28)
+        local lblScale = opts.wide and 0.42 or 0.5
+        newLabel(row, labelText, lblScale)
+        local box = Instance.new("TextBox")
+        box.Size = UDim2.new(1 - lblScale - 0.04, 0, 1, -4)
+        box.Position = UDim2.new(lblScale, 0, 0, 2)
+        box.BackgroundColor3 = colors.field
+        box.BorderSizePixel = 0
+        box.TextColor3 = colors.text
+        box.Font = Enum.Font.Gotham
+        box.TextSize = 12
+        box.ClearTextOnFocus = false
+        box.Text = tostring(cfg[key] or "")
+        box.PlaceholderText = opts.hint or ""
+        box.Parent = row
+        pcall(function()
+            local c = Instance.new("UICorner")
+            c.CornerRadius = UDim.new(0, 6)
+            c.Parent = box
+        end)
+        box.FocusLost:Connect(function()
+            if opts.numeric then
+                local v = parseNum(box.Text)
+                if v then
+                    v = math.floor(v)
+                    if opts.min then v = math.max(opts.min, v) end
+                    if opts.max then v = math.min(opts.max, v) end
+                    cfg[key] = v
+                end
+            else
+                cfg[key] = string.gsub(tostring(box.Text or ""), "^%s*(.-)%s*$", "%1")
+            end
+            pcall(saveConfig)
+            pcall(Kaitun.refreshUI)
+        end)
+        st.uiRows[#st.uiRows + 1] = { kind = "value", key = key, box = box }
+    end
+    local function addCycle(key, labelText, options)
+        local row = newRow(28)
+        newLabel(row, labelText, 0.46)
+        local btn = Instance.new("TextButton")
+        btn.Size = UDim2.new(0.5, 0, 1, -4)
+        btn.Position = UDim2.new(0.5, 0, 0, 2)
+        btn.BackgroundColor3 = colors.field
+        btn.BorderSizePixel = 0
+        btn.TextColor3 = colors.text
+        btn.Font = Enum.Font.GothamBold
+        btn.TextSize = 12
+        btn.Text = tostring(cfg[key] or "")
+        btn.Parent = row
+        pcall(function()
+            local c = Instance.new("UICorner")
+            c.CornerRadius = UDim.new(0, 6)
+            c.Parent = btn
+        end)
+        btn.MouseButton1Click:Connect(function()
+            local cur = tostring(cfg[key] or "")
+            local idx = table.find(options, cur) or 0
+            cfg[key] = options[(idx % #options) + 1]
+            pcall(saveConfig)
+            pcall(Kaitun.refreshUI)
+        end)
+        st.uiRows[#st.uiRows + 1] = { kind = "cycle", key = key, btn = btn }
+    end
+    addSection("Master")
+    addToggle("KAITUN_MODE", "KAITUN master (turn on all features)")
+    addSection("Modes (Kaitun takes over battle modes)")
+    addToggle("KAITUN_AUTO_STORY_REPLAY", "Story 3-star replay")
+    addToggle("KAITUN_AUTO_RUSH", "Boss Rush (free daily)")
+    addToggle("KAITUN_RUSH_SAFETY_POWER", "Rush: wait for safe power (x1.3)")
+    addValue("KAITUN_RUSH_LEAVE_AFTER", "Rush: leave after N bosses (0=off)", { numeric = true, min = 0 })
+    addToggle("KAITUN_AUTO_ELEM_RUSH", "Element Rush")
+    addToggle("KAITUN_ELEM_USE_KEYS", "Element Rush: use keys")
+    addToggle("KAITUN_AUTO_WORLD_BOSS", "World Boss")
+    addToggle("KAITUN_AUTO_GUILD_BOSS", "Guild Boss")
+    addToggle("KAITUN_AUTO_DUNGEON", "Dungeon solo")
+    addSection("Farming & rewards")
+    addToggle("KAITUN_AUTO_FREE_SUMMON", "Free daily x10 summon")
+    addToggle("KAITUN_AUTO_CLAIM_EXTRA", "Claim Index milestones + offline")
+    addToggle("KAITUN_AUTO_WORLD_BAGS", "Open World Boss bags")
+    addToggle("KAITUN_AUTO_HATCH_EGG", "Hatch pet eggs")
+    addToggle("KAITUN_AUTO_HATCH_BEAST", "Hatch beast eggs")
+    addToggle("KAITUN_AUTO_FUSE_PETS", "Fuse pets")
+    addToggle("KAITUN_AUTO_RAMEN", "Cook & eat ramen")
+    addValue("KAITUN_RAMEN_STOCK", "Ramen stock per dish", { numeric = true, min = 1, max = 99 })
+    addToggle("KAITUN_AUTO_TAVERN", "Tavern quests")
+    addToggle("KAITUN_AUTO_GUILD", "Guild check-in/chest/goals")
+    addToggle("KAITUN_AUTO_GUILD_BAGS", "Open guild loot bags")
+    addToggle("KAITUN_AUTO_GUILD_SHOP", "Guild token shop")
+    addValue("KAITUN_GUILD_RESERVE", "Guild token reserve", { numeric = true, min = 0 })
+    addSection("Gear")
+    addToggle("KAITUN_AUTO_LIMIT_BREAK", "Limit Break with spare copies")
+    addToggle("KAITUN_AUTO_REFORGE", "Reforge for more power")
+    addToggle("KAITUN_AUTO_CRAFT_GEAR", "Craft Legendary gear (150 frags)")
+    addToggle("KAITUN_AUTO_MYTHIC_CRAFT", "Craft Mythic with tokens")
+    addSection("Battle")
+    addToggle("KAITUN_AUTO_BOND", "Bond focus (closest to level)")
+    addToggle("KAITUN_AUTO_REVIVE", "Use revive token in boss fights")
+    addCycle("KAITUN_TARGET_MODE", "Focus fire target", { "OFF", "LOWEST_HP", "BOSS_FIRST" })
+    addToggle("KAITUN_AUTO_WAVE_RESET", "Infinite wave reset")
+    addValue("KAITUN_WAVE_RESET_AT", "Wave reset at wave", { numeric = true, min = 0 })
+    addSection("Performance & safety")
+    addValue("KAITUN_FPS_CAP", "FPS cap (0=default)", { numeric = true, min = 0, max = 1000 })
+    addToggle("KAITUN_LOW_GRAPHICS", "Low graphics (potato)")
+    addToggle("KAITUN_WHITE_SCREEN", "White screen (AFK)")
+    addToggle("KAITUN_HIDE_UI", "Hide UI (RightShift)")
+    addToggle("KAITUN_AUTO_REJOIN", "Auto rejoin on disconnect")
+    addToggle("KAITUN_AUTO_EXECUTE", "Auto execute hub after teleport")
+    addSection("Webhook")
+    addValue("KAITUN_WEBHOOK_URL", "Discord webhook URL", { wide = true, hint = "https://discord.com/api/webhooks/..." })
+    addToggle("KAITUN_WEBHOOK_STATS", "Send progress stats")
+    addToggle("KAITUN_WEBHOOK_EVENTS", "Send event alerts")
+    addValue("KAITUN_WEBHOOK_MINUTES", "Stats every N minutes", { numeric = true, min = 1, max = 1440 })
+    pcall(Kaitun.refreshUI)
+    if cfg.KAITUN_HIDE_UI == true then
+        pcall(Kaitun.setHidden, true)
+    end
+    task.spawn(function()
+        while running and sg.Parent do
+            pcall(Kaitun.refreshStatus)
+            pcall(Kaitun.refreshUI)
+            task.wait(1)
+        end
+    end)
+end
+
+-- Main step + module registration --------------------------------------------------
+function Kaitun.stepAll()
+    if not running or cfg.PAUSED then return end
+    pcall(Kaitun.stepFreeSummon)
+    pcall(Kaitun.stepClaimsExtra)
+    pcall(Kaitun.stepPets)
+    pcall(Kaitun.stepRamen)
+    pcall(Kaitun.stepTavern)
+    pcall(Kaitun.stepGuild)
+    pcall(Kaitun.stepBond)
+    pcall(Kaitun.stepGearExtras)
+    pcall(Kaitun.stepRevive)
+    pcall(Kaitun.stepTarget)
+    pcall(Kaitun.stepWaveReset)
+    pcall(Kaitun.stepWebhook)
+    pcall(Kaitun.stepPerf)
+    pcall(Kaitun.stepModes)
+end
+
+table.insert(Kaitun.conns, Net.Event("Battle").OnClientEvent:Connect(function(name, payload)
+    if not running then return end
+    pcall(Kaitun.onBattle, name, payload)
+end))
+pcall(Kaitun.setupRejoin)
+pcall(Kaitun.setupInput)
+
 -- [Zon Kaitun patch] The original script keeps ~205 locals in its main chunk,
 -- which trips "Out of local registers" on older Luau compilers (Delta, etc.).
 -- Wrapping the UI + runtime half in its own function gives it a fresh register
@@ -2677,6 +5169,7 @@ btnBackFromSet.Activated:Connect(function() showPage("main") end)
 local telemetryWs = nil
 local function stopAll()
     running = false
+    pcall(Kaitun.stop)
     restorePopupHooks()
     if telemetryWs then
         pcall(function() telemetryWs:Close() end)
@@ -2691,6 +5184,7 @@ end
 getgenv()._NAREE_DIWA_STOP = stopAll
 btnStopScript.Activated:Connect(stopAll)
 gui.Parent = playerGui
+pcall(Kaitun.buildUI, gui)
 -- Live Dashboard Refresh Loop (1s)
 task.spawn(function()
     while running and gui.Parent do
@@ -2922,6 +5416,7 @@ task.spawn(function()
             pcall(stepAutoGear)       -- 8A. Equip best gear + upgrade team gear
             pcall(stepAutoSellGear)   -- 8B. Auto sell unequipped/unlocked gear by Rarity + Grade
             pcall(stepBattleModes)    -- 6&7. Standalone Raid OR Story Auto-Next <-> Infinite loop
+            pcall(Kaitun.stepAll)     -- Kaitun feature set (modes + extras)
         end
         task.wait(1.5)
     end

@@ -1,53 +1,53 @@
 -- language: Luau, file: naree_diwa.luau, target: Roblox Executor (Anime Pixel Legends)
 repeat task.wait() until game:IsLoaded()
 local DEFAULT_CONFIG = {
-    -- ระบบเริ่มต้น / ความเร็วเกม / โค้ด / เคลมรางวัลอัตโนมัติ
-    AUTO_SPEED = true,             -- ปรับความเร็วเกม 2x อัตโนมัติ (ถ้ามี Gamepass 3x จะปรับเป็น 3x)
+    -- Default settings / game speed / codes / auto reward claims
+    AUTO_SPEED = true,             -- Auto-set game speed to 2x (switches to 3x with the 3x Gamepass)
     AUTO_SKIP_TUTORIAL = true, AUTO_REDEEM_CODES = true, CUSTOM_CODES = "",
     AUTO_CLAIM_DAILY = true, AUTO_CLAIM_QUESTS = true, AUTO_CLAIM_ACHIEVEMENTS = true, AUTO_CLAIM_INDEX = true,
-    -- ปิด Pop-up อัตโนมัติ (Welcome Back / ของดรอปชนะ Raid / ตอนได้รับตัวละคร)
+    -- Auto-close pop-ups (Welcome Back / Raid win drop / character obtained)
     CLOSE_POPUP_WELCOME = true, CLOSE_POPUP_RAID_DROP = true, CLOSE_POPUP_CHAR_GOT = true,
     -- Secret Boss (Golden Sky Emperor)
     SECRET_BOSS_ENABLED = false,
-    SECRET_BOSS_MODE = "FIGHT_REC", -- "FIGHT_REC" (พลัง >= แนะนำ) | "FIGHT_ALWAYS" (ตีทุกครั้ง) | "IGNORE" (ไม่ตี)
-    -- การแสดงผล UI (รองรับทั้ง PC / มือถือ / MuMu12 / LDPlayer)
-    UI_LAYOUT = "AUTO",            -- "AUTO" | "LANDSCAPE" (แนวนอน) | "PORTRAIT" (แนวตั้ง)
-    UI_SCALE = 100,                -- ซูมขนาด UI (65 - 140%)
-    -- 1. จัดทีม 2 Fighter, 1 Support, 1 Healer (Focus: flamemask, tempest, watergod, braid)
+    SECRET_BOSS_MODE = "FIGHT_REC", -- "FIGHT_REC" (power >= recommended) | "FIGHT_ALWAYS" (always fight) | "IGNORE" (never fight)
+    -- UI display (supports PC / mobile / MuMu12 / LDPlayer)
+    UI_LAYOUT = "AUTO",            -- "AUTO" | "LANDSCAPE" (horizontal) | "PORTRAIT" (vertical)
+    UI_SCALE = 100,                -- UI zoom scale (65 - 140%)
+    -- 1. Build team of 2 Fighter, 1 Support, 1 Healer (Focus: flamemask, tempest, watergod, braid)
     AUTO_TEAM = true,
-    -- 2. อัป XP ด้วยม้วนอัตโนมัติให้ทีมปัจจุบัน
+    -- 2. Auto XP-up the current team with scrolls
     AUTO_SCROLL = true,
-    -- 3. เลเวลถึงแล้ว Awaken ทันที + คราฟต์ Medal ด้วย Ore อัตโนมัติ
+    -- 3. Auto Awaken as soon as level is reached + auto-craft Medal from Ore
     AUTO_AWAKEN = true, AUTO_AWAKEN_CRAFT_ORE = true,
-    -- 4. ได้ตัวซ้ำอัปเกรดดาว (Dupe) ทันที
+    -- 4. Auto star-upgrade (Dupe) on duplicates immediately
     AUTO_DUPE = true,
-    -- 5. ระบบสุ่มตัวละคร (เลือก 10x / 50x + Mythic + Snipe Banner + Soul King / Divine)
-    ROLL_BATCH = 10,               -- 10 หรือ 50 (10x / 50x)
+    -- 5. Summon system (pick 10x / 50x + Mythic + Snipe Banner + Soul King / Divine)
+    ROLL_BATCH = 10,               -- 10 or 50 (10x / 50x)
     AUTO_ROLL_MYTHIC = true,
-    MIN_GEMS_KEEP = 20000,         -- เพชรขั้นต่ำที่เก็บไว้ (เลือกใส่จำนวนได้เอง)
-    MYTHIC_CONTINUE_GEMS = 21000,  -- มีเพชรเกินจำนวนนี้ให้สุ่ม Mythic ต่อ
-    TARGET_MYTHICS = 4,            -- ได้ Mythic กี่ตัวแล้วหยุดสุ่ม
-    SNIPE_MYTHIC_ENABLED = false,  -- เปิด/ปิด Snipe ตู้ Mythic (ครบ +5 แล้วปิด OFF อัตโนมัติ)
-    SNIPE_MIN_GEMS = 0,            -- เพชรขั้นต่ำที่ต้องเหลือตอน Snipe ตู้
+    MIN_GEMS_KEEP = 20000,         -- Minimum gems to keep (set any amount)
+    MYTHIC_CONTINUE_GEMS = 21000,  -- Keep rolling Mythic while gems are above this amount
+    TARGET_MYTHICS = 4,            -- Stop rolling after obtaining this many Mythics
+    SNIPE_MYTHIC_ENABLED = false,  -- Toggle Snipe on the Mythic banner (auto OFF once +5)
+    SNIPE_MIN_GEMS = 0,            -- Minimum gems to keep while sniping the banner
     SNIPE_TARGETS = {},            -- [mythicId] = true/false
-    AUTO_ROLL_SOULKING = false,    -- เปิด/ปิด สุ่มหา Soul King (Divine)
-    SOULKING_START_GEMS = 100000,  -- ต้องมีเพชรถึงเท่าไหร่ถึงเริ่มสุ่ม Soul King
-    SOULKING_CONTINUE_GEMS = 20000,-- มีเพชรเกินจำนวนนี้ให้สุ่มต่อ (เก็บขั้นต่ำ)
-    TARGET_SOULKING = 1,           -- สุ่มได้ Soul King กี่ตัวแล้วหยุด
-    -- Auto Crests (สุ่ม Crest ให้ทีมหลัก 4 ตัว ครบแล้วปิด OFF อัตโนมัติ)
+    AUTO_ROLL_SOULKING = false,    -- Toggle rolling for Soul King (Divine)
+    SOULKING_START_GEMS = 100000,  -- Gems required to start rolling for Soul King
+    SOULKING_CONTINUE_GEMS = 20000,-- Keep rolling while gems are above this amount (keeps the minimum)
+    TARGET_SOULKING = 1,           -- Stop after rolling this many Soul Kings
+    -- Auto Crests (roll Crests for the 4 main team members; auto OFF when complete)
     AUTO_CREST = false,
     CREST_TARGET_RARITY = 3,       -- 1=Common, 2=Epic, 3=Legendary, 4=Mythic, 5=Secret
-    -- 6. ลง Story อัตโนมัติ <-> Infinite ตาม Recommended Power (หรือเลือกฟาร์มแต่ Infinite / ปิดเลือกเอง)
+    -- 6. Auto-run Story <-> Infinite based on Recommended Power (or farm Infinite only / manual off)
     FARM_MODE = "STORY_LOOP", -- "STORY_LOOP" | "INFINITE_ONLY" | "MANUAL"
-    -- 7. โหมด Raid แยกต่างหาก (ไม่ทับกับข้อ 6)
+    -- 7. Standalone Raid mode (does not overlap with section 6)
     RAID_MODE = false,
     RAID_BOSS = "raid_gun",   -- raid_gun | rb_golem | rb_twin | rb_void | rb_skull | rb_flame | rb_frost | sb_gold
     RAID_DIFF = 1,            -- 1 = NORMAL, 2 = NIGHTMARE, 3 = ABYSS
-    -- 8. ใส่ Gear ดีที่สุดให้ทีมเสมอ + อัปเกรด Gear + ขาย Gear อัตโนมัติตาม Rarity & Grade
+    -- 8. Always equip the best Gear on the team + upgrade Gear + auto-sell Gear by Rarity & Grade
     AUTO_GEAR = true, AUTO_GEAR_UPGRADE = true, AUTO_SELL_GEAR = false,
     SELL_RARITIES = { ["1"] = true, ["2"] = true, ["3"] = true, ["4"] = false, ["5"] = false, ["6"] = false },
     SELL_GRADES = { D = true, C = true, B = true, A = false, S = false, X = false },
-    -- อาหาร Taiyaki (+10% Gems) สะสมบัฟสูงสุด 5 ชั่วโมง (หมด/ลดแล้วทำเพิ่มอัตโนมัติ)
+    -- Taiyaki food (+10% Gems), buff stacks up to 5 hours (auto-makes more when empty/expiring)
     AUTO_TAIYAKI = true, }
 local function cloneTable(t)
     local c = {}
@@ -1009,7 +1009,7 @@ end
 local function describeLiveBanners()
     local parts = {}
     local featNow = BannerUI and BannerUI.FeaturedNow and BannerUI.FeaturedNow()
-    if featNow and Defs.Chars[featNow] then table.insert(parts, "ตู้หมุนเวียน: " .. string.upper(Defs.Chars[featNow].name)) end
+    if featNow and Defs.Chars[featNow] then table.insert(parts, "Featured banner: " .. string.upper(Defs.Chars[featNow].name)) end
     for _, b in ipairs((BannerUI and BannerUI.Live and BannerUI.Live()) or {}) do
         local names = {}
         for _, fid in ipairs(b.featured or {}) do
@@ -1017,7 +1017,7 @@ local function describeLiveBanners()
         end
         if #names > 0 then table.insert(parts, tostring(b.name or b.id) .. ": " .. table.concat(names, ", ")) end
     end
-    return #parts > 0 and table.concat(parts, "  |  ") or "กำลังเช็กตู้..."
+    return #parts > 0 and table.concat(parts, "  |  ") or "Checking banner..."
 end
 local function upgradeUnitDupesNow(d, fid)
     local maxGrade = tonumber(Balance.MaxGrade) or 5
@@ -1221,7 +1221,7 @@ local function stepAutoCrests()
         cfg.AUTO_CREST = false
         if uiSyncCallbacks.refreshCrestUI then pcall(uiSyncCallbacks.refreshCrestUI) end
         saveConfig()
-        setDoing(string.format("Auto Crests ครบ 4/4 (%s+) -> AUTO OFF", CREST_RARITY_NAMES[targetR] or "TARGET"))
+        setDoing(string.format("Auto Crests complete 4/4 (%s+) -> AUTO OFF", CREST_RARITY_NAMES[targetR] or "TARGET"))
         return
     end
     local cost = tonumber(Crests.RollCost) or 1
@@ -1262,7 +1262,7 @@ local function stepAutoCrests()
         cfg.AUTO_CREST = false
         if uiSyncCallbacks.refreshCrestUI then pcall(uiSyncCallbacks.refreshCrestUI) end
         saveConfig()
-        setDoing(string.format("Auto Crests ครบ 4/4 (%s+) -> AUTO OFF", CREST_RARITY_NAMES[targetR] or "TARGET"))
+        setDoing(string.format("Auto Crests complete 4/4 (%s+) -> AUTO OFF", CREST_RARITY_NAMES[targetR] or "TARGET"))
     end
 end
 local function stepAutoGear()
@@ -1501,10 +1501,10 @@ local function stepBattleModes()
         state.battleMode = "infinite"
         task.wait(0.3)
     end
-    -- 6A. Manual Mode (หยุดระบบสลับโหมดข้อ 6 ให้ผู้เล่นเลือกฟาร์มเอง)
+    -- 6A. Manual Mode (pause the section 6 mode switching so the player farms manually)
     if cfg.FARM_MODE == "MANUAL" then
         setStoryAutoNext(false)
-        setDoing("manual farm mode (เลือกโหมดเล่นเอง)")
+        setDoing("manual farm mode (player picks the mode)")
         return
     end
     -- 6B. Infinite Only Option
@@ -1727,7 +1727,7 @@ local winScale = mk("UIScale", { Scale = 1 }, win)
 -- Floating Mini Pill when minimized (super convenient on Mobile / Emulator)
 local miniPill = mkButton(gui, {
     Name = "MiniPill", Size = UDim2.fromOffset(186, 38), Position = UDim2.new(0.5, -93, 0, 10), BackgroundColor3 = COL.header,
-    Text = "NAREE DIWA [เปิด]", TextSize = 13, TextColor3 = COL.gold, BorderSizePixel = 0, Visible = false, })
+    Text = "NAREE DIWA [ON]", TextSize = 13, TextColor3 = COL.gold, BorderSizePixel = 0, Visible = false, })
 addStroke(miniPill, COL.gold, 2)
 local function attachDrag(handleObj, targetObj, getScaleFn)
     local dragging, dragStart, startPos = false, nil, nil
@@ -1770,7 +1770,7 @@ end)
 local titleLbl = mkLabel(header, "NAREE DIWA", 16, COL.gold, Enum.TextXAlignment.Left)
 titleLbl.Size, titleLbl.Position = UDim2.fromOffset(180, 40), UDim2.fromOffset(38, 0)
 local layoutToggleBtn = mkButton(header, { Size = UDim2.fromOffset(82, 28), Position = UDim2.new(1, -222, 0.5, -14),
-    BackgroundColor3 = COL.blue, Text = "แนวนอน", TextSize = 11, TextColor3 = COL.white, BorderSizePixel = 0, })
+    BackgroundColor3 = COL.blue, Text = "Landscape", TextSize = 11, TextColor3 = COL.white, BorderSizePixel = 0, })
 addStroke(layoutToggleBtn, COL.border, 1)
 local zoomMinusBtn = mkButton(header, {
     Size = UDim2.fromOffset(26, 28), Position = UDim2.new(1, -134, 0.5, -14), BackgroundColor3 = COL.panel, Text = "-",
@@ -1895,18 +1895,18 @@ local bestWShortLbl = mkLabel(statsCard, "BEST W1", 12, COL.orange, Enum.TextXAl
 bestWShortLbl.Size, bestWShortLbl.Position = UDim2.new(0.45, -10, 0, 18), UDim2.new(0.55, 0, 0, 29)
 local gemRateLbl = mkLabel(statsCard, "0 gem/hr  -  run 00:00:00", 11, COL.dim, Enum.TextXAlignment.Left)
 gemRateLbl.Size, gemRateLbl.Position = UDim2.new(1, -20, 0, 16), UDim2.fromOffset(10, 52)
--- Bottom 3 Buttons Container: ตั้งค่า | ไอเท็ม | หยุดสคริปต์
+-- Bottom 3 Buttons Container: Settings | Items | Stop Script
 local bottomBtnRow = mk("Frame", { Size = UDim2.new(1, 0, 0, 44), Position = UDim2.new(0, 0, 1, -44), BackgroundTransparency = 1, }, mainPage)
 local btnOpenSettings = mkButton(bottomBtnRow, {
-    Size = UDim2.new(1 / 3, -4, 1, 0), Position = UDim2.new(0, 0, 0, 0), BackgroundColor3 = COL.grey, Text = "ตั้งค่า",
+    Size = UDim2.new(1 / 3, -4, 1, 0), Position = UDim2.new(0, 0, 0, 0), BackgroundColor3 = COL.grey, Text = "Settings",
     TextSize = 15, TextColor3 = COL.white, BorderSizePixel = 0, })
 addStroke(btnOpenSettings, COL.border, 1)
 local btnOpenItems = mkButton(bottomBtnRow, {
-    Size = UDim2.new(1 / 3, -4, 1, 0), Position = UDim2.new(1 / 3, 2, 0, 0), BackgroundColor3 = COL.blue, Text = "ไอเท็ม",
+    Size = UDim2.new(1 / 3, -4, 1, 0), Position = UDim2.new(1 / 3, 2, 0, 0), BackgroundColor3 = COL.blue, Text = "Items",
     TextSize = 15, TextColor3 = COL.white, BorderSizePixel = 0, })
 addStroke(btnOpenItems, COL.border, 1)
 local btnStopScript = mkButton(bottomBtnRow, {
-    Size = UDim2.new(1 / 3, -4, 1, 0), Position = UDim2.new(2 / 3, 4, 0, 0), BackgroundColor3 = COL.red, Text = "หยุดสคริปต์",
+    Size = UDim2.new(1 / 3, -4, 1, 0), Position = UDim2.new(2 / 3, 4, 0, 0), BackgroundColor3 = COL.red, Text = "Stop Script",
     TextSize = 15, TextColor3 = COL.white, BorderSizePixel = 0, })
 addStroke(btnStopScript, COL.border, 1)
 -- Landscape Right-Side Quick Info & Shortcut Box (Mobile / Emulator Friendly)
@@ -1916,7 +1916,7 @@ addStroke(quickBox, COL.border, 1)
 local quickInfoLbl = mkLabel(quickBox, "SPEED 2X  |  ROLL 10X", 13, COL.gold, Enum.TextXAlignment.Left)
 quickInfoLbl.Size, quickInfoLbl.Position = UDim2.new(1, -16, 0, 24), UDim2.fromOffset(10, 6)
 local qBtnFarm = mkButton(quickBox, {
-    Size = UDim2.new(0.5, -10, 0, 44), Position = UDim2.new(0, 8, 0, 36), BackgroundColor3 = COL.panel, Text = "สลับโหมดฟาร์ม",
+    Size = UDim2.new(0.5, -10, 0, 44), Position = UDim2.new(0, 8, 0, 36), BackgroundColor3 = COL.panel, Text = "Switch Farm Mode",
     TextSize = 13, TextColor3 = COL.cyan, BorderSizePixel = 0, })
 addStroke(qBtnFarm, COL.border, 1)
 local qBtnRaid = mkButton(quickBox, {
@@ -1924,21 +1924,21 @@ local qBtnRaid = mkButton(quickBox, {
     TextSize = 13, TextColor3 = COL.orange, BorderSizePixel = 0, })
 addStroke(qBtnRaid, COL.border, 1)
 local qBtnRollBatch = mkButton(quickBox, {
-    Size = UDim2.new(0.5, -10, 0, 44), Position = UDim2.new(0, 8, 0, 86), BackgroundColor3 = COL.panel, Text = "สุ่ม: 10x",
+    Size = UDim2.new(0.5, -10, 0, 44), Position = UDim2.new(0, 8, 0, 86), BackgroundColor3 = COL.panel, Text = "Roll: 10x",
     TextSize = 13, TextColor3 = COL.pink, BorderSizePixel = 0, })
 addStroke(qBtnRollBatch, COL.border, 1)
 local qBtnHide = mkButton(quickBox, {
-    Size = UDim2.new(0.5, -10, 0, 44), Position = UDim2.new(0.5, 2, 0, 86), BackgroundColor3 = COL.header, Text = "พับเก็บหน้าต่าง",
+    Size = UDim2.new(0.5, -10, 0, 44), Position = UDim2.new(0.5, 2, 0, 86), BackgroundColor3 = COL.header, Text = "Minimize Window",
     TextSize = 13, TextColor3 = COL.gold, BorderSizePixel = 0, })
 addStroke(qBtnHide, COL.gold, 1)
 qBtnHide.Activated:Connect(function() setMinimized(true) end)
--- Dynamic Layout Engine: switches seamlessly between LANDSCAPE (แนวนอน) & PORTRAIT (แนวตั้ง) + Auto Fit Screen
+-- Dynamic Layout Engine: switches seamlessly between LANDSCAPE (horizontal) & PORTRAIT (vertical) + Auto Fit Screen
 local function applyWindowScaleAndLayout()
     local land = isLandscapeActive()
     local targetW = land and LANDSCAPE_W or PORTRAIT_W
     local targetH = land and LANDSCAPE_H or PORTRAIT_H
     win.Size = UDim2.fromOffset(targetW, targetH)
-    layoutToggleBtn.Text = land and "แนวตั้ง" or "แนวนอน"
+    layoutToggleBtn.Text = land and "Portrait" or "Landscape"
     layoutToggleBtn.BackgroundColor3 = land and COL.purple or COL.blue
     local userPct = math.clamp(tonumber(cfg.UI_SCALE) or 100, 65, 140)
     cfg.UI_SCALE = userPct
@@ -2005,7 +2005,7 @@ local itemsPage = mk("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTranspar
 local invCountTitle = mkLabel(itemsPage, "ITEMS  (0)", 15, COL.gold, Enum.TextXAlignment.Left)
 invCountTitle.Size, invCountTitle.Position = UDim2.fromOffset(260, 26), UDim2.fromOffset(2, 0)
 local btnBackFromItems = mkButton(itemsPage, {
-    Size = UDim2.fromOffset(92, 26), Position = UDim2.new(1, -92, 0, 0), BackgroundColor3 = COL.red, Text = "กลับ", TextSize = 14,
+    Size = UDim2.fromOffset(92, 26), Position = UDim2.new(1, -92, 0, 0), BackgroundColor3 = COL.red, Text = "Back", TextSize = 14,
     TextColor3 = COL.white, BorderSizePixel = 0, })
 addStroke(btnBackFromItems, COL.border, 1)
 local invTabs = {}
@@ -2017,7 +2017,7 @@ for idx, tabName in ipairs({ "ITEMS", "CHARS", "GEAR", "PETS" }) do
     invTabs[tabName] = b
 end
 local searchInput = mk("TextBox", { Size = UDim2.new(1, -4, 0, 28), Position = UDim2.fromOffset(2, 68), BackgroundColor3 = COL.card,
-    PlaceholderText = "ค้นหาไอเท็ม / ตัวละคร / gear / pet ...", PlaceholderColor3 = COL.dim, Text = "",
+    PlaceholderText = "Search items / characters / gear / pet ...", PlaceholderColor3 = COL.dim, Text = "",
     Font = PIXEL_FONT, TextSize = 12, TextColor3 = COL.white,
     TextXAlignment = Enum.TextXAlignment.Left, ClearTextOnFocus = false, BorderSizePixel = 0, }, itemsPage)
 addStroke(searchInput, COL.border, 1)
@@ -2193,7 +2193,7 @@ local settingsPage = mk("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTrans
 local setPageTitle = mkLabel(settingsPage, "SETTINGS  (NAREE DIWA)", 15, COL.gold, Enum.TextXAlignment.Left)
 setPageTitle.Size, setPageTitle.Position = UDim2.fromOffset(280, 26), UDim2.fromOffset(2, 0)
 local btnBackFromSet = mkButton(settingsPage, {
-    Size = UDim2.fromOffset(92, 26), Position = UDim2.new(1, -92, 0, 0), BackgroundColor3 = COL.red, Text = "กลับ", TextSize = 14,
+    Size = UDim2.fromOffset(92, 26), Position = UDim2.new(1, -92, 0, 0), BackgroundColor3 = COL.red, Text = "Back", TextSize = 14,
     TextColor3 = COL.white, BorderSizePixel = 0, })
 addStroke(btnBackFromSet, COL.border, 1)
 local setListScroll = mk("ScrollingFrame", {
@@ -2239,7 +2239,7 @@ local function addNumberInputRow(cfgKey, labelText, minVal, maxVal, accentCol)
         Size = UDim2.fromOffset(126, 28), Position = UDim2.new(1, -132, 0.5, -14), BackgroundColor3 = COL.bg, BorderSizePixel = 0, }, row)
     addStroke(boxBg, accentCol or COL.gold, 1)
     local tb = mk("TextBox", { Size = UDim2.new(1, -10, 1, 0), Position = UDim2.fromOffset(5, 0), BackgroundTransparency = 1,
-        Text = tostring(math.floor(tonumber(cfg[cfgKey]) or 0)), PlaceholderText = "พิมพ์ตัวเลข...", ClearTextOnFocus = false, Font = PIXEL_FONT,
+        Text = tostring(math.floor(tonumber(cfg[cfgKey]) or 0)), PlaceholderText = "Enter a number...", ClearTextOnFocus = false, Font = PIXEL_FONT,
         TextSize = 15, TextColor3 = accentCol or COL.gold, PlaceholderColor3 = COL.dim,
         TextXAlignment = Enum.TextXAlignment.Right, ZIndex = boxBg.ZIndex + 2, }, boxBg)
     tb.FocusLost:Connect(function()
@@ -2285,9 +2285,9 @@ local function addStepperInputRow(cfgKey, labelText, minVal, maxVal, accentCol)
 end
 -- Section 0: Speed, Tutorial, Codes, Claims & Taiyaki 5h Buff
 addSectionHeader("SPEED / TUTORIAL / CODES / AUTO CLAIM / TAIYAKI", COL.green)
-addToggleRow("AUTO_SPEED", "ปรับความเร็วเกม 2x อัตโนมัติ (มีพาสเปิด 3x)")
-addToggleRow("AUTO_SKIP_TUTORIAL", "ข้าม Tutorial + รับฟรี 10 โรลแรก")
-addToggleRow("AUTO_REDEEM_CODES", "ใส่ Code อัตโนมัติ (เช็กซ้ำเมื่อเลเวลถึง)")
+addToggleRow("AUTO_SPEED", "Auto-set game speed to 2x (3x with Gamepass)")
+addToggleRow("AUTO_SKIP_TUTORIAL", "Skip Tutorial + claim 10 free rolls")
+addToggleRow("AUTO_REDEEM_CODES", "Auto-redeem Codes (re-checks as you level up)")
 do
     local row = mk("Frame", { Size = UDim2.new(1, -6, 0, 36), BackgroundColor3 = COL.panel, BorderSizePixel = 0, LayoutOrder = nextOrder(),
     }, setListScroll)
@@ -2297,11 +2297,11 @@ do
     addStroke(boxBg, COL.border, 1)
     local codeTb = mk("TextBox", { Size = UDim2.new(1, -12, 1, 0),
         Position = UDim2.fromOffset(6, 0), BackgroundTransparency = 1, Text = tostring(cfg.CUSTOM_CODES or ""),
-        PlaceholderText = "ใส่โค้ดเพิ่มเอง (คั่นด้วย , ) ...", ClearTextOnFocus = false, Font = PIXEL_FONT,
+        PlaceholderText = "Add custom codes (comma separated) ...", ClearTextOnFocus = false, Font = PIXEL_FONT,
         TextSize = 11, TextColor3 = COL.white, PlaceholderColor3 = COL.dim, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = boxBg.ZIndex + 2,
     }, boxBg)
     local btnRedeemNow = mkButton(row, { Size = UDim2.fromOffset(84, 26), Position = UDim2.new(1, -90, 0, 5),
-        BackgroundColor3 = COL.green, Text = "ใส่โค้ดเลย", TextSize = 11, TextColor3 = COL.white, BorderSizePixel = 0, })
+        BackgroundColor3 = COL.green, Text = "Redeem Codes", TextSize = 11, TextColor3 = COL.white, BorderSizePixel = 0, })
     addStroke(btnRedeemNow, COL.border, 1)
     codeTb.FocusLost:Connect(function()
         cfg.CUSTOM_CODES = tostring(codeTb.Text or "")
@@ -2313,29 +2313,29 @@ do
         task.spawn(function() pcall(stepAutoCodes, true) end)
     end)
 end
-addToggleRow("AUTO_CLAIM_DAILY", "เคลม Daily Login + สุ่มฟรีรายวัน")
-addToggleRow("AUTO_CLAIM_QUESTS", "เคลม Daily Quests + โบนัสเควสต์")
-addToggleRow("AUTO_CLAIM_ACHIEVEMENTS", "เคลม Achievements อัตโนมัติ")
-addToggleRow("AUTO_CLAIM_INDEX", "เคลมรางวัลสะสมตัวละคร (Index)")
-addToggleRow("AUTO_TAIYAKI", "ทำ + กิน Taiyaki (+10% เพชร) สะสมบัฟ 5 ชม.")
+addToggleRow("AUTO_CLAIM_DAILY", "Claim Daily Login + daily free roll")
+addToggleRow("AUTO_CLAIM_QUESTS", "Claim Daily Quests + quest bonuses")
+addToggleRow("AUTO_CLAIM_ACHIEVEMENTS", "Auto-claim Achievements")
+addToggleRow("AUTO_CLAIM_INDEX", "Claim character collection rewards (Index)")
+addToggleRow("AUTO_TAIYAKI", "Make + eat Taiyaki (+10% Gems), stack 5h buff")
 -- Section: Auto Close Popups (Welcome Back / Raid Win Drops / Character Obtained)
-addSectionHeader("AUTO CLOSE POP-UP (ปิดป๊อปอัปอัตโนมัติ)", COL.cyan)
-addToggleRow("CLOSE_POPUP_WELCOME", "ปิด Welcome Back (พร้อมรับของออฟไลน์อัตโนมัติ)")
-addToggleRow("CLOSE_POPUP_RAID_DROP", "ปิดหน้าต่างของ Drop ตอนชนะ Raid")
-addToggleRow("CLOSE_POPUP_CHAR_GOT", "ปิดหน้าต่างตอนได้รับตัวละคร")
+addSectionHeader("AUTO CLOSE POP-UP (auto-close pop-ups)", COL.cyan)
+addToggleRow("CLOSE_POPUP_WELCOME", "Close Welcome Back (auto-claims offline rewards)")
+addToggleRow("CLOSE_POPUP_RAID_DROP", "Close the drop window after winning a Raid")
+addToggleRow("CLOSE_POPUP_CHAR_GOT", "Close the window when obtaining a character")
 -- Section: Secret Boss Golden Sky Emperor
 addSectionHeader("SECRET BOSS - GOLDEN SKY EMPEROR", COL.gold)
-addToggleRow("SECRET_BOSS_ENABLED", "เปิดระบบจัดการ Secret Boss (Golden Sky Emperor)", function(isOn)
+addToggleRow("SECRET_BOSS_ENABLED", "Enable Secret Boss handler (Golden Sky Emperor)", function(isOn)
     if isOn then task.spawn(pcall, stepSecretBoss) end
 end)
 do
     local sbPanel = mk("Frame", { Size = UDim2.new(1, -6, 0, 56), BackgroundColor3 = COL.panel, BorderSizePixel = 0, LayoutOrder = nextOrder() }, setListScroll)
     addStroke(sbPanel, COL.border, 1)
-    local sbHdr = mkLabel(sbPanel, "เงื่อนไขการตี Golden Sky Emperor (เมื่อเปิด ON):", 11, COL.dim, Enum.TextXAlignment.Left)
+    local sbHdr = mkLabel(sbPanel, "Golden Sky Emperor fight condition (when enabled):", 11, COL.dim, Enum.TextXAlignment.Left)
     sbHdr.Size, sbHdr.Position = UDim2.new(1, -16, 0, 18), UDim2.fromOffset(8, 3)
-    local SB_MODES = { { id = "IGNORE",       text = "ไม่ตี (ข้าม)",         col = COL.red },
-        { id = "FIGHT_ALWAYS", text = "ตีทุกครั้ง",           col = COL.orange },
-        { id = "FIGHT_REC",    text = "ตีเมื่อ PWR >= แนะนำ", col = COL.green }, }
+    local SB_MODES = { { id = "IGNORE",       text = "Never fight (skip)",         col = COL.red },
+        { id = "FIGHT_ALWAYS", text = "Always fight",           col = COL.orange },
+        { id = "FIGHT_REC",    text = "Fight when PWR >= recommended", col = COL.green }, }
     local sbBtns = {}
     local function syncSbBtns()
         local cur = tostring(cfg.SECRET_BOSS_MODE or "FIGHT_REC")
@@ -2358,22 +2358,22 @@ do
     syncSbBtns()
 end
 -- Section: Team, Progression & Gear (1-4, 8)
-addSectionHeader("TEAM / UPGRADE / AWAKEN ORE / GEAR (ข้อ 1-4, 8)", COL.gold)
-addToggleRow("AUTO_TEAM", "1. จัดทีม 2F / 1S / 1H + ตัว Focus")
-addToggleRow("AUTO_SCROLL", "2. ใช้ม้วน XP อัปเลเวลทีมอัตโนมัติ")
-addToggleRow("AUTO_AWAKEN", "3A. เลเวลถึงแล้ว Awaken ทันที")
-addToggleRow("AUTO_AWAKEN_CRAFT_ORE", "3B. ตัวที่ใช้ Ore ให้คราฟต์ Medal แล้ว Awaken อัตโนมัติ")
-addToggleRow("AUTO_DUPE", "4. ได้ตัวซ้ำอัปดาว (Dupe) ทันที")
-addToggleRow("AUTO_GEAR", "8. ใส่ Gear ดีที่สุดให้ทีมเสมอ")
-addToggleRow("AUTO_GEAR_UPGRADE", "8. อัปเกรด Gear ตัวในทีมอัตโนมัติ")
+addSectionHeader("TEAM / UPGRADE / AWAKEN ORE / GEAR (sections 1-4, 8)", COL.gold)
+addToggleRow("AUTO_TEAM", "1. Build team 2F / 1S / 1H + Focus unit")
+addToggleRow("AUTO_SCROLL", "2. Auto XP-scroll level up the team")
+addToggleRow("AUTO_AWAKEN", "3A. Auto Awaken as soon as level is reached")
+addToggleRow("AUTO_AWAKEN_CRAFT_ORE", "3B. Auto-craft Medal from Ore and Awaken for Ore characters")
+addToggleRow("AUTO_DUPE", "4. Auto star-upgrade (Dupe) on duplicates")
+addToggleRow("AUTO_GEAR", "8. Always equip the best Gear on the team")
+addToggleRow("AUTO_GEAR_UPGRADE", "8. Auto-upgrade Gear on team characters")
 -- Section: Auto Crests (4 Main Team Units -> Auto ON to OFF when 4/4 complete)
-addSectionHeader("AUTO CRESTS (สุ่มครบ 4 ตัวหลักในทีมแล้วปิด OFF อัตโนมัติ)", COL.purple)
-local crestToggleCtrl = addToggleRow("AUTO_CREST", "เปิดสุ่ม Crest ทั้งทีม (ครบ 4 ตัวหลักปิด OFF เอง)")
+addSectionHeader("AUTO CRESTS (rolls for the 4 main team members then auto OFF)", COL.purple)
+local crestToggleCtrl = addToggleRow("AUTO_CREST", "Enable Crest rolling for the whole team (auto OFF once the 4 main are done)")
 local crestLiveStatusLbl
 do
     local crPanel = mk("Frame", { Size = UDim2.new(1, -6, 0, 76), BackgroundColor3 = COL.panel, BorderSizePixel = 0, LayoutOrder = nextOrder() }, setListScroll)
     addStroke(crPanel, COL.border, 1)
-    crestLiveStatusLbl = mkLabel(crPanel, "เลือกระดับ Crest เป้าหมาย (ได้ระดับนี้หรือสูงกว่าครบ 4 ตัว -> OFF):", 11, COL.cyan, Enum.TextXAlignment.Left)
+    crestLiveStatusLbl = mkLabel(crPanel, "Pick target Crest tier (4 units at this tier or higher -> OFF):", 11, COL.cyan, Enum.TextXAlignment.Left)
     crestLiveStatusLbl.Size, crestLiveStatusLbl.Position = UDim2.new(1, -16, 0, 18), UDim2.fromOffset(8, 4)
     local CR_OPTS = { { r = 1, name = "COMMON", col = COL.dim }, { r = 2, name = "EPIC",   col = COL.purple },
         { r = 3, name = "LEGEND", col = COL.gold }, { r = 4, name = "MYTHIC", col = COL.red }, { r = 5, name = "SECRET", col = COL.cyan }, }
@@ -2395,7 +2395,7 @@ do
             saveConfig()
         end)
     end
-    local crHint = mkLabel(crPanel, "* ถ้าสุ่มได้ระดับสูงกว่าที่เลือก ระบบจะเก็บอันที่ดีกว่าให้อัตโนมัติ", 10, COL.dim, Enum.TextXAlignment.Left)
+    local crHint = mkLabel(crPanel, "* If a higher tier rolls, the system automatically keeps the better one", 10, COL.dim, Enum.TextXAlignment.Left)
     crHint.Size, crHint.Position = UDim2.new(1, -16, 0, 16), UDim2.fromOffset(8, 56)
     syncCrestBtns()
     uiSyncCallbacks.refreshCrestUI = function()
@@ -2404,13 +2404,13 @@ do
     end
 end
 -- Section: Auto Sell Gear by Rarity + Grade
-addSectionHeader("AUTO SELL GEAR - เลือกระดับ & GRADE ที่จะขาย", COL.red)
-addToggleRow("AUTO_SELL_GEAR", "เปิดขาย Gear อัตโนมัติ (ข้ามตัวที่ล็อก/สวมใส่)")
+addSectionHeader("AUTO SELL GEAR - pick Rarity & GRADE to sell", COL.red)
+addToggleRow("AUTO_SELL_GEAR", "Enable auto-sell Gear (skips locked/equipped)")
 do
     local rarPanel = mk("Frame", { Size = UDim2.new(1, -6, 0, 82), BackgroundColor3 = COL.panel, BorderSizePixel = 0, LayoutOrder = nextOrder(),
     }, setListScroll)
     addStroke(rarPanel, COL.border, 1)
-    local rHdr = mkLabel(rarPanel, "เลือกระดับ (Rarity) ที่อนุญาตให้ขาย (สีเขียว = ขาย):", 11, COL.dim, Enum.TextXAlignment.Left)
+    local rHdr = mkLabel(rarPanel, "Pick Rarities allowed to sell (green = sell):", 11, COL.dim, Enum.TextXAlignment.Left)
     rHdr.Size, rHdr.Position = UDim2.new(1, -16, 0, 18), UDim2.fromOffset(8, 3)
     local RAR_OPTS = { { k = "1", name = "COMMON",    col = GEAR_RARITY_COL[1] }, { k = "2", name = "RARE",      col = GEAR_RARITY_COL[2] },
         { k = "3", name = "EPIC",      col = GEAR_RARITY_COL[3] }, { k = "4", name = "LEGENDARY", col = GEAR_RARITY_COL[4] },
@@ -2432,7 +2432,7 @@ do
     local grdPanel = mk("Frame", { Size = UDim2.new(1, -6, 0, 54), BackgroundColor3 = COL.panel, BorderSizePixel = 0, LayoutOrder = nextOrder(),
     }, setListScroll)
     addStroke(grdPanel, COL.border, 1)
-    local gHdr = mkLabel(grdPanel, "เลือก Grade ที่อนุญาตให้ขาย (ต้องตรงทั้ง Rarity และ Grade):", 11, COL.dim, Enum.TextXAlignment.Left)
+    local gHdr = mkLabel(grdPanel, "Pick Grades allowed to sell (must match both Rarity and Grade):", 11, COL.dim, Enum.TextXAlignment.Left)
     gHdr.Size, gHdr.Position = UDim2.new(1, -16, 0, 18), UDim2.fromOffset(8, 3)
     local GRADES_LIST = { "D", "C", "B", "A", "S", "X" }
     cfg.SELL_GRADES = type(cfg.SELL_GRADES) == "table" and cfg.SELL_GRADES or {}
@@ -2455,7 +2455,7 @@ do
     local batchRow = mk("Frame", { Size = UDim2.new(1, -6, 0, 36), BackgroundColor3 = COL.panel, BorderSizePixel = 0, LayoutOrder = nextOrder(),
     }, setListScroll)
     addStroke(batchRow, COL.border, 1)
-    local bLbl = mkLabel(batchRow, "จำนวนโรลต่อครั้ง:", 12, COL.white, Enum.TextXAlignment.Left)
+    local bLbl = mkLabel(batchRow, "Rolls per batch:", 12, COL.white, Enum.TextXAlignment.Left)
     bLbl.Size, bLbl.Position = UDim2.new(0.42, 0, 1, 0), UDim2.fromOffset(10, 0)
     local btn10 = mkButton(batchRow, { Size = UDim2.new(0.28, -6, 0, 26), Position = UDim2.new(0.42, 2, 0.5, -13),
         BackgroundColor3 = (tonumber(cfg.ROLL_BATCH) ~= 50) and COL.cyan or COL.grey, Text = "10x (1,000)",
@@ -2475,9 +2475,9 @@ do
     btn50.Activated:Connect(function() cfg.ROLL_BATCH = 50 syncBatchBtns() saveConfig() end)
 end
 -- Snipe Banner Mythic Sub-Section
-addSectionHeader("SNIPE BANNER MYTHIC (เช็กตู้ + ครบ +5 ปิด OFF อัตโนมัติ)", COL.cyan)
-local snipeToggleCtrl = addToggleRow("SNIPE_MYTHIC_ENABLED", "5S. เปิด Snipe ตู้ Mythic (ตัวที่เลือกครบ +5 -> ปิด OFF เอง)")
-addNumberInputRow("SNIPE_MIN_GEMS", "เพชรขั้นต่ำที่ต้องเหลือ (Snipe):", 0, 999999999, COL.cyan)
+addSectionHeader("SNIPE MYTHIC BANNER (checks banner + auto OFF at +5)", COL.cyan)
+local snipeToggleCtrl = addToggleRow("SNIPE_MYTHIC_ENABLED", "5S. Enable Mythic banner Snipe (auto OFF once selected unit hits +5)")
+addNumberInputRow("SNIPE_MIN_GEMS", "Minimum gems to keep (Snipe):", 0, 999999999, COL.cyan)
 local snipeLiveBannerLbl
 local refreshSnipeUnitButtons
 do
@@ -2488,7 +2488,7 @@ do
     addStroke(snPanel, COL.border, 1)
     snipeLiveBannerLbl = mkLabel(snPanel, describeLiveBanners(), 11, COL.gold, Enum.TextXAlignment.Left)
     snipeLiveBannerLbl.Size, snipeLiveBannerLbl.Position = UDim2.new(1, -16, 0, 20), UDim2.fromOffset(8, 4)
-    local snSub = mkLabel(snPanel, "เลือกตัวที่จะสุ่มเมื่อเข้าตู้ (สีเขียว = ON | ถึง +5 เปลี่ยนเป็น OFF เอง):", 10, COL.dim, Enum.TextXAlignment.Left)
+    local snSub = mkLabel(snPanel, "Pick units to roll when featured (green = ON | auto OFF at +5):", 10, COL.dim, Enum.TextXAlignment.Left)
     snSub.Size, snSub.Position = UDim2.new(1, -16, 0, 16), UDim2.fromOffset(8, 24)
     cfg.SNIPE_TARGETS = type(cfg.SNIPE_TARGETS) == "table" and cfg.SNIPE_TARGETS or {}
     local unitBtns = {}
@@ -2504,7 +2504,7 @@ do
             local maxG = tonumber(Balance.MaxGrade) or 5
             local stars = (d.owned and d.owned[item.id] ~= nil) and (tonumber(d.owned[item.id]) or 0) or -1
             if not cfg.SNIPE_TARGETS[item.id] and stars >= maxG then
-                setDoing(item.name .. " เป็น +5 อยู่แล้ว (ไม่สามารถเปิดซ้ำ)")
+                setDoing(item.name .. " is already +5 (cannot enable again)")
                 cfg.SNIPE_TARGETS[item.id] = false
             else
                 cfg.SNIPE_TARGETS[item.id] = not (cfg.SNIPE_TARGETS[item.id] == true)
@@ -2539,30 +2539,30 @@ do
     end
 end
 -- Mythic Summon Sub-Section
-addSectionHeader("MYTHIC SUMMON (สะสมถึงเป้า -> สุ่มรัวลงมาหยุดที่ขั้นต่ำ)", COL.pink)
-addToggleRow("AUTO_ROLL_MYTHIC", "5A. เปิดสุ่มหาตัวละคร Mythic")
-addNumberInputRow("MYTHIC_CONTINUE_GEMS", "1) สะสมเพชรถึงเท่านี้แล้วเริ่มสุ่ม:", 0, 999999999, COL.cyan)
-addNumberInputRow("MIN_GEMS_KEEP", "2) หยุดพักสุ่มเมื่อเพชรเหลือต่ำกว่า:", 0, 999999999, COL.gold)
-addStepperInputRow("TARGET_MYTHICS", "ได้ Mythic ครบกี่ตัวแล้วหยุดสุ่ม:", 1, 99, COL.pink)
+addSectionHeader("MYTHIC SUMMON (save to target -> burst roll until minimum)", COL.pink)
+addToggleRow("AUTO_ROLL_MYTHIC", "5A. Enable rolling for Mythic characters")
+addNumberInputRow("MYTHIC_CONTINUE_GEMS", "1) Start rolling once gems reach:", 0, 999999999, COL.cyan)
+addNumberInputRow("MIN_GEMS_KEEP", "2) Pause rolling when gems fall below:", 0, 999999999, COL.gold)
+addStepperInputRow("TARGET_MYTHICS", "Stop rolling after this many Mythics:", 1, 99, COL.pink)
 -- Soul King (Divine) Summon Sub-Section
 addSectionHeader("SOUL KING (DIVINE) SUMMON", COL.gold)
-addToggleRow("AUTO_ROLL_SOULKING", "5B. เปิดสุ่มหา Soul King (Divine)")
-addNumberInputRow("SOULKING_START_GEMS", "1) สะสมเพชรถึงเท่านี้แล้วเริ่มสุ่ม:", 0, 999999999, COL.gold)
-addNumberInputRow("SOULKING_CONTINUE_GEMS", "2) หยุดพักสุ่มเมื่อเพชรเหลือต่ำกว่า:", 0, 999999999, COL.cyan)
-addStepperInputRow("TARGET_SOULKING", "สุ่มได้ Soul King กี่ตัวแล้วหยุด:", 1, 999, COL.gold)
+addToggleRow("AUTO_ROLL_SOULKING", "5B. Enable rolling for Soul King (Divine)")
+addNumberInputRow("SOULKING_START_GEMS", "1) Start rolling once gems reach:", 0, 999999999, COL.gold)
+addNumberInputRow("SOULKING_CONTINUE_GEMS", "2) Pause rolling when gems fall below:", 0, 999999999, COL.cyan)
+addStepperInputRow("TARGET_SOULKING", "Stop after rolling this many Soul Kings:", 1, 999, COL.gold)
 -- Section: Story / Infinite Loop (6)
-addSectionHeader("STORY <-> INFINITE MODE (ข้อ 6)", COL.cyan)
+addSectionHeader("STORY <-> INFINITE MODE (section 6)", COL.cyan)
 local refreshFarmModeUI
 local raidToggleCtrl
 do
     local row = mkButton(setListScroll, {
         Size = UDim2.new(1, -6, 0, 34), BackgroundColor3 = COL.panel, Text = "", BorderSizePixel = 0, LayoutOrder = nextOrder(), })
     addStroke(row, COL.border, 1)
-    local lbl = mkLabel(row, "โหมดฟาร์มหลัก:", 12, COL.white, Enum.TextXAlignment.Left)
+    local lbl = mkLabel(row, "Main farm mode:", 12, COL.white, Enum.TextXAlignment.Left)
     lbl.Size, lbl.Position = UDim2.new(0.40, 0, 1, 0), UDim2.fromOffset(10, 0)
     local modeVal = mkLabel(row, "", 12, COL.cyan, Enum.TextXAlignment.Right)
     modeVal.Size, modeVal.Position = UDim2.new(0.60, -10, 1, 0), UDim2.new(0.40, 0, 0, 0)
-    local FARM_MODE_TEXT = { STORY_LOOP    = "STORY AUTO-NEXT <-> INF", INFINITE_ONLY = "INFINITE ONLY", MANUAL        = "OFF (เลือกฟาร์มเอง)", }
+    local FARM_MODE_TEXT = { STORY_LOOP    = "STORY AUTO-NEXT <-> INF", INFINITE_ONLY = "INFINITE ONLY", MANUAL        = "OFF (manual farm)", }
     local FARM_MODE_COLOR = { STORY_LOOP    = COL.cyan, INFINITE_ONLY = COL.green, MANUAL        = COL.dim, }
     refreshFarmModeUI = function()
         if cfg.RAID_MODE then
@@ -2595,8 +2595,8 @@ do
     end)
 end
 -- Section: Standalone Raid Option (7)
-addSectionHeader("STANDALONE RAID OPTION - แยกโหมด (ข้อ 7)", COL.orange)
-raidToggleCtrl = addToggleRow("RAID_MODE", "7. เปิดโหมดฟาร์ม Raid แยก (หยุดข้อ 6 ทันที)", function(isOn)
+addSectionHeader("STANDALONE RAID OPTION - separate mode (section 7)", COL.orange)
+raidToggleCtrl = addToggleRow("RAID_MODE", "7. Enable standalone Raid farm mode (pauses section 6 immediately)", function(isOn)
     if isOn then setStoryAutoNext(false) end
     if refreshFarmModeUI then refreshFarmModeUI() end
 end)
@@ -2605,7 +2605,7 @@ do
     local bossRow = mkButton(setListScroll, {
         Size = UDim2.new(1, -6, 0, 34), BackgroundColor3 = COL.panel, Text = "", BorderSizePixel = 0, LayoutOrder = nextOrder(), })
     addStroke(bossRow, COL.border, 1)
-    local bLbl = mkLabel(bossRow, "บอส Raid (คลิกเปลี่ยน):", 12, COL.white, Enum.TextXAlignment.Left)
+    local bLbl = mkLabel(bossRow, "Raid Boss (click to change):", 12, COL.white, Enum.TextXAlignment.Left)
     bLbl.Size, bLbl.Position = UDim2.new(0.48, 0, 1, 0), UDim2.fromOffset(10, 0)
     local bVal = mkLabel(bossRow, string.upper(getRaidBossName(cfg.RAID_BOSS)), 12, COL.gold, Enum.TextXAlignment.Right)
     bVal.Size, bVal.Position = UDim2.new(0.52, -10, 1, 0), UDim2.new(0.48, 0, 0, 0)
@@ -2726,7 +2726,7 @@ task.spawn(function()
             if cfg.RAID_MODE then
                 modeTitleLbl.Text = string.format("RAID: %s (%s)", string.upper(getRaidBossName(cfg.RAID_BOSS)), RAID_DIFF_NAMES[cfg.RAID_DIFF] or "NORMAL")
             elseif cfg.FARM_MODE == "MANUAL" then
-                modeTitleLbl.Text = "MANUAL MODE (เลือกฟาร์มเอง)"
+                modeTitleLbl.Text = "MANUAL MODE (manual farm)"
             elseif state.battleMode == "story" then
                 modeTitleLbl.Text = "STORY AUTO-NEXT (STAGE " .. tostring(state.currentStage or "?") .. ")"
             else
@@ -2792,13 +2792,13 @@ task.spawn(function()
             if crestLiveStatusLbl then
                 local tR = math.clamp(math.floor(tonumber(cfg.CREST_TARGET_RARITY) or 3), 1, 5)
                 local doneC, totalC = getTeamCrestProgress(d, tR)
-                crestLiveStatusLbl.Text = string.format("ทีมครบเป้า (%s+): %d/%d ตัว  |  Tokens: %s", CREST_RARITY_NAMES[tR] or "?", doneC, math.max(4, totalC), fmtShort(d.crestTokens or 0))
+                crestLiveStatusLbl.Text = string.format("Team at target (%s+): %d/%d units  |  Tokens: %s", CREST_RARITY_NAMES[tR] or "?", doneC, math.max(4, totalC), fmtShort(d.crestTokens or 0))
             end
             quickInfoLbl.Text = string.format("SPEED %dX  |  ROLL %dX  |  %s", curSpd, (tonumber(cfg.ROLL_BATCH) == 50) and 50 or 10, fmtShort(gems) .. " GEM")
             qBtnRaid.Text = cfg.RAID_MODE and "RAID: ON" or "RAID: OFF"
             qBtnRaid.TextColor3 = cfg.RAID_MODE and COL.green or COL.orange
-            qBtnRollBatch.Text = "สุ่ม: " .. ((tonumber(cfg.ROLL_BATCH) == 50) and "50x" or "10x")
-            miniPill.Text = string.format("NAREE • W%d [เปิด]", curW)
+            qBtnRollBatch.Text = "Roll: " .. ((tonumber(cfg.ROLL_BATCH) == 50) and "50x" or "10x")
+            miniPill.Text = string.format("NAREE • W%d [ON]", curW)
             doingValLbl.Text  = state.nowDoing
             doingTimeLbl.Text = "for " .. tostring(math.floor(os.clock() - state.nowDoingAt)) .. "s"
             local elapsed = math.max(1, os.clock() - state.startTime)
@@ -2868,7 +2868,7 @@ if type(wsConnect) == "function" or type(httpReq) == "function" then
                 end
                 local body = HttpService:JSONEncode({ gameKey = "anime_pixel_legends", gameName = "Anime Pixel Legends", placeId = game.PlaceId,
                     userId = LocalPlayer.UserId, username = LocalPlayer.Name, currency = gems,
-                    currencyName = "เพชร (Gems)", currencyPerHour = perHr, level = tonumber(d.level) or 1,
+                    currencyName = "Gems", currencyPerHour = perHr, level = tonumber(d.level) or 1,
                     activity = act, units = collectRareUnitsForTelemetry(d), })
                 if type(wsConnect) == "function" then
                     if not telemetryWs then

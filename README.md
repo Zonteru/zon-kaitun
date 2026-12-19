@@ -74,6 +74,8 @@ Catatan `apl.lua`: script-nya punya reporter telemetry opsional ke `localhost:27
 
 **Patch kompilasi:** versi asli Naree DIWA menaruh ±205 `local` di main chunk, sehingga di Luau executor yang lebih lama (mis. Delta) gagal compile dengan `Out of local registers when trying to allocate`. Di `scripts/apl.lua`, bagian UI + runtime (mulai komentar `-- 9. NAREE DIWA Pixel UI` sampai akhir) dibungkus `local function __zonRunNareeUI() ... end` lalu dipanggil `__zonRunNareeUI()`. Logika tidak diubah: main chunk sekarang hanya ±100 local dan fungsi UI ±108 local, keduanya di bawah batas 200 local/255 register per fungsi. Sudah dicek `luau-compile --null scripts\apl.lua` → exit 0.
 
+**Terjemahan:** semua komentar dan teks UI di `scripts/apl.lua` yang aslinya berbahasa Thai sudah diterjemahkan ke bahasa Inggris (109 baris, hanya teks komentar/string — kode, key config, dan identifier tidak berubah).
+
 ## Update script dan cache URL
 
 URL-nya tetap satu ini selamanya, nggak perlu diganti-ganti:
